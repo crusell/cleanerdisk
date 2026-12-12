@@ -22,6 +22,8 @@ public struct NodeFlags: OptionSet, Hashable, Sendable {
     public static let hidden = NodeFlags(rawValue: 1 << 9)
     public static let collected = NodeFlags(rawValue: 1 << 10)
     public static let removed = NodeFlags(rawValue: 1 << 11)
+    /// A later member of a set of clones: counts only its private size ("shares storage").
+    public static let cloneExtra = NodeFlags(rawValue: 1 << 12)
 
     public init(kind: NodeKind) { rawValue = kind.rawValue }
 
@@ -97,6 +99,9 @@ public final class Tree {
     public func allocated(_ id: NodeID) -> UInt64 { allocatedSizes[Int(id)] }
     public func logical(_ id: NodeID) -> UInt64 { logicalSizes[Int(id)] }
     public func name(_ id: NodeID) -> String { id == 0 ? rootName : names.string(at: nameOffsets[Int(id)]) }
+
+    /// Adds flags to a node, such as `notRead` for a folder that could not be opened.
+    public func insert(_ extra: NodeFlags, into id: NodeID) { flagBits[Int(id)] |= extra.rawValue }
 
     /// Same as `name` when the bytes are the same: interned names share one offset.
     func nameOffset(_ id: NodeID) -> UInt32 { nameOffsets[Int(id)] }
