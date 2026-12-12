@@ -55,7 +55,7 @@ public actor TreeStore {
         var sum: UInt64 = 0
         for id in 0..<NodeID(tree.count) {
             let flags = tree.flags(id)
-            if flags.contains(.dataless), !flags.isFolder { sum += tree.logical(id) }
+            if flags.contains(.dataless), !flags.isFolder, !flags.contains(.removed) { sum += tree.logical(id) }
         }
         return sum
     }
@@ -72,6 +72,26 @@ public actor TreeStore {
         let item = Safety.Item(flags: tree.flags(id), itemCount: tree.descendants(id), isRunningApp: isRunningApp,
                                holdsNeverOffer: tree.holdsNeverOffer(id, rootPath: rootPath, context: context))
         return Safety.check(tree.displayPath(id, rootPath: rootPath), item, volume: volume, context: context)
+    }
+}
+
+// MARK: Changes after the scan (PLAN 4.2)
+
+extension TreeStore {
+    /// Everything in the tree as batches, for `replaceChildren` of another store.
+    public func batches() -> [DirBatch] { tree.batches() }
+
+    /// Puts a new reading of a folder in place of what was below it.
+    public func replaceChildren(of folder: NodeID, with batches: [DirBatch], notRead: Bool) {
+        // A folder that went with an earlier re-read of its parent has nothing to update.
+        guard !tree.flags(folder).contains(.removed) else { return }
+        generation += 1
+        tree.replaceChildren(of: folder, with: batches, notRead: notRead)
+    }
+
+    /// The node at a path relative to the root, such as "Music/Live"; nil when the tree has none.
+    public func node(atRelativePath path: String) -> NodeID? {
+        tree.node(at: path.split(separator: "/"))
     }
 }
 

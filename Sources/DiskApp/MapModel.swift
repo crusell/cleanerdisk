@@ -35,6 +35,11 @@ import Observation
     private(set) var seconds = 0
     private(set) var notRead: [(path: String, reason: String)] = []
     private(set) var cloudBytes: UInt64 = 0
+    /// Changes after the scan (Changes.swift).
+    @ObservationIgnored var changes: Changes?
+    @ObservationIgnored var isActive: () -> Bool = { NSApp.isActive }
+    /// macOS dropped file system events: the map offers a rescan.
+    var droppedChanges = false
 
     /// The pointer's slice; kept apart so that moving the pointer redraws only the hover card.
     let hover = Hover()
@@ -115,9 +120,25 @@ import Observation
         scanning = false
         scanner = nil
         await load()
+        watchChanges()
     }
 
     public func stop() { scanner?.stop() }
+
+    /// Stops the scan and the watching for changes; the map is going away.
+    func close() {
+        stop()
+        changes?.stop()
+        changes = nil
+    }
+
+    /// After the tree changed below the scan: new totals and figures, then a new snapshot.
+    func treeChanged() async {
+        found = await store.info(0).allocated
+        cloudBytes = await store.cloudBytes()
+        figures = Self.figures(root: root, isVolume: isVolume)
+        await load()
+    }
 
     // MARK: Snapshots
 

@@ -7,14 +7,20 @@ import DiskScan
 //   swift run UIShots <output folder> <folder to map> <slow folder for the scanning shot>
 CloudPolicy.apply()
 setvbuf(stdout, nil, _IONBF, 0)
+//   swift run UIShots <output folder> --phase8   the welcome, the guide, Settings and About (docs/phases/8)
 let arguments = CommandLine.arguments
-guard arguments.count == 4 else {
-    print("usage: UIShots <output folder> <folder to map> <slow folder>")
+let phase8 = arguments.count == 3 && arguments[2] == "--phase8"
+guard arguments.count == 4 || phase8 else {
+    print("usage: UIShots <output folder> <folder to map> <slow folder> | UIShots <output folder> --phase8")
     exit(2)
 }
 let output = URL(fileURLWithPath: arguments[1])
-let mapFolder = arguments[2], slowFolder = arguments[3]
+let mapFolder = arguments[2], slowFolder = arguments.last!
 
+// The welcome is opened on purpose below, never at launch; the access state is set by the shots.
+UserDefaults.standard.setVolatileDomain(["onboardingSeen": true], forName: UserDefaults.argumentDomain)
+var fakeAccess = false
+Onboarding.shared = Onboarding(probe: { fakeAccess })
 let delegate = AppDelegate()
 NSApplication.shared.delegate = delegate
 
@@ -50,16 +56,53 @@ func run(_ tool: String, _ arguments: String...) {
     process.waitUntilExit()
 }
 
-func capture(_ name: String) async {
+func capture(_ name: String, window: Int? = nil) async {
     await pause(0.6)
     let path = output.appendingPathComponent(name + ".png").path
-    run("/usr/sbin/screencapture", "-l", String(delegate.window.windowNumber), "-o", "-x", path)
+    run("/usr/sbin/screencapture", "-l", String(window ?? delegate.window.windowNumber), "-o", "-x", path)
     run("/usr/bin/sips", "-Z", "1200", path)
     print("saved", path)
 }
 
+/// Every welcome screen, the guide before and after "Open System Settings" and with access, Settings, About.
+func phase8Shots() async {
+    try! FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+    let onboarding = Onboarding.shared
+    for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        NSApp.appearance = NSAppearance(named: appearance)
+        fakeAccess = false
+        onboarding.refresh()
+        for page in 0..<4 {
+            onboarding.showWelcome(page: page)
+            await pause(1.6)  // the drawings finish
+            await capture("welcome-\(page + 1)-\(suffix)", window: onboarding.window!.windowNumber)
+        }
+        onboarding.showGuide()
+        await capture("guide-\(suffix)", window: onboarding.window!.windowNumber)
+        onboarding.requested = true
+        await capture("guide-requested-\(suffix)", window: onboarding.window!.windowNumber)
+        fakeAccess = true
+        onboarding.refresh()
+        await pause(1)
+        await capture("guide-granted-\(suffix)", window: onboarding.window!.windowNumber)
+        onboarding.finish()
+        fakeAccess = false
+        onboarding.refresh()
+        SettingsWindow.show()
+        await capture("settings-\(suffix)", window: SettingsWindow.windowNumber)
+        NSApp.keyWindow?.close()
+        About.show()
+        await pause(0.4)
+        let about = NSApp.windows.first { $0.isVisible && $0 !== delegate.window && $0 is NSPanel }
+        await capture("about-\(suffix)", window: about?.windowNumber)
+        about?.close()
+    }
+    exit(0)
+}
+
 Task { @MainActor in
     await pause(0.5)
+    if phase8 { await phase8Shots() }
     let fixtures = try! makeFixtures()
     try! FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     delegate.window.setContentSize(NSSize(width: 1180, height: 760))

@@ -188,3 +188,70 @@ public final class Tree {
         }
     }
 }
+
+// MARK: Changes after the scan (PLAN 4.2)
+
+extension Tree {
+    /// Everything below a folder as batches, breadth first. A batch's parent is a number in that order: 0 is the
+    /// folder, then the entries of the batches as they come. Folder entries carry no size; their children bring it.
+    public func batches(below folder: NodeID = 0) -> [DirBatch] {
+        var queue = [folder], head = 0, result: [DirBatch] = []
+        while head < queue.count {
+            let children = self.children(queue[head])
+            if !children.isEmpty {
+                var batch = DirBatch(parent: NodeID(head))
+                for child in children {
+                    let f = flags(child), file = !f.isFolder
+                    batch.append(name: names.bytes(at: nameOffsets[Int(child)]), flags: f.subtracting(.removed),
+                                 allocated: file ? allocated(child) : 0, logical: file ? logical(child) : 0,
+                                 modified: modified(child))
+                    queue.append(child)
+                }
+                result.append(batch)
+            }
+            head += 1
+        }
+        return result
+    }
+
+    /// Puts a new reading of a folder in place of everything below it. The old nodes stay in the columns, flagged
+    /// `removed` and out of reach; sizes up the chain are corrected. `batches` come from `batches(below:)` of a tree
+    /// whose root is this folder; `notRead` says whether the folder itself could not be read this time.
+    public func replaceChildren(of folder: NodeID, with batches: [DirBatch], notRead: Bool = false) {
+        precondition(flags(folder).isFolder, "children go into a folder")
+        var stack = Array(children(folder))
+        while let id = stack.popLast() {
+            insert(.removed, into: id)
+            stack.append(contentsOf: children(id))
+        }
+        let slot = Int(aux[Int(folder)])
+        let allocated = allocatedSizes[Int(folder)], logical = logicalSizes[Int(folder)], below = descendantCounts[slot]
+        for node in ancestors(folder) {
+            let i = Int(node)
+            allocatedSizes[i] -= allocated
+            logicalSizes[i] -= logical
+            descendantCounts[Int(aux[i])] -= below
+        }
+        firstChildren[slot] = 0
+        childCounts[slot] = 0
+        var f = flags(folder).subtracting(.notRead)
+        if notRead { f.insert(.notRead) }
+        flagBits[Int(folder)] = f.rawValue
+        var ids = [folder]
+        for var batch in batches {
+            batch.parent = ids[Int(batch.parent)]
+            ids.append(contentsOf: append(batch))
+        }
+    }
+
+    /// The node at a path below the root, given as names; nil when there is none.
+    public func node(at components: some Sequence<some StringProtocol>) -> NodeID? {
+        var id: NodeID = 0
+        for component in components {
+            guard let child = children(id).first(where: { names.bytes(at: nameOffsets[Int($0)]).elementsEqual(component.utf8) })
+            else { return nil }
+            id = child
+        }
+        return id
+    }
+}
