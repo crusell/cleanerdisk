@@ -259,6 +259,18 @@ Width: thumbnails and requests in a task group of `activeProcessorCount` minus 2
 ### 4.5 Known space
 `DiskCore.KnownPlaces`: a table of rules (path pattern relative to home or root, title, sentence, comes-back flag, caution text). Matching is a path lookup in `TreeStore`, no scanning of its own. iPhone and iPad backup rows read `Info.plist` (device name, last backup date) in the app target. Adding a rule is one table entry and one test.
 
+### 4.6 Claude space (user request, 2026-12-12)
+Claude Code and the Claude desktop app can quietly fill a disk (the user lost 250 GB on one Mac to temporary files). A "Claude" group in Known space, shown only when any path exists, one row per place with size and one sentence. Rows (`~` = home; `<uid>` = numeric user id):
+- `/private/tmp/claude-<uid>/` and `$TMPDIR/claude*`: session scratch folders and background task output. Output files of long-running background commands can grow without limit; this is the likely 250 GB culprit, so list the largest files inside as children.
+- `~/.claude/projects/`: session transcripts and saved tool results (per project folder as children).
+- `~/.claude/file-history/`, `~/.claude/shell-snapshots/`, `~/.claude/debug/`, `~/.claude/telemetry/`, `~/.claude/cache/`, `~/.claude/downloads/`, `~/.claude/backups/`: checkpoints, snapshots, logs, caches.
+- `~/.local/share/claude/versions/`: installed Claude Code versions; every version except the newest is collectable.
+- `~/Library/Application Support/Claude/vm_bundles/`: the desktop app's virtual machine images (11 GB on the dev Mac). `claude-code*` folders there: bundled CLI copies. `Cache`, `Code Cache`, `GPUCache`: app caches.
+- `~/Library/Logs/Claude/`: logs.
+- `<any scanned folder>/.claude/worktrees/*`: git worktrees made by sessions, each a full checkout (often with build output and node_modules). Found by the scanner during a normal scan, not a fixed path.
+Safety: never offer `~/.claude/settings*.json`, `CLAUDE.md`, `skills/`, `plugins/`, `projects/*/memory/`, credentials or `sessions/` state. Caution note on every row while any `claude` process or the Claude app runs ("Quit Claude sessions first; running sessions may still write here"). Worktree rows add: "Afterwards run git worktree prune in the repository." Sizes only; file contents are never read. In-app text may name Claude (Apple-style exception like Xcode); the website page asks the user before naming it.
+Built in phase 5 with the rest of Known space; rule tests use a fixture home folder.
+
 ## 5. Trash and safety rules
 
 All in `DiskCore.Safety` as pure functions over (path, flags, volume facts), unit tested with a table of cases. The UI cannot bypass them: `Trasher` takes only items that passed.
@@ -361,7 +373,7 @@ Each phase is sized for one agent, ends with `swift build`, `swift test` and its
 - By hand: trash and undo real folders; external disk; a disk without Trash.
 
 ### Phase 5: known space and the ledger explanations
-- Scope: `KnownPlaces` rules and view, badges in list and hover, device backup rows, snapshot list through `tmutil`, purgeable and snapshot popover texts, caution notes wired into the confirm sheet; the snapshot delete verify.
+- Scope: `KnownPlaces` rules and view including the Claude group (4.6), badges in list and hover, device backup rows, snapshot list through `tmutil`, purgeable and snapshot popover texts, caution notes wired into the confirm sheet; the snapshot delete verify.
 - Done when: rule tests pass against a fixture home folder; every sentence follows the text rules (text check); with no matching folders the view shows its empty state "Nothing known here. The map shows everything."
 
 ### Phase 6: exact duplicates
