@@ -8,14 +8,22 @@ final class QuickLook: NSObject, QLPreviewPanelDataSource {
     static let shared = QuickLook()
     private var urls: [URL] = []
 
+    /// Quick Look runs in another process, which the app's no-download policy does not cover: anything in the cloud
+    /// now, even if it was on this Mac when scanned, is left out (PLAN 4.7).
     func show(_ urls: [URL]) {
-        self.urls = urls
+        self.urls = urls.filter { !Self.isDataless($0.path) }
+        guard !self.urls.isEmpty else { NSSound.beep(); return }
         guard let panel = QLPreviewPanel.shared() else { return }
         if panel.isVisible {
             panel.reloadData()
         } else {
             panel.makeKeyAndOrderFront(nil)
         }
+    }
+
+    nonisolated static func isDataless(_ path: String) -> Bool {
+        var info = stat()
+        return lstat(path, &info) != 0 || info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
     func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { urls.count }
