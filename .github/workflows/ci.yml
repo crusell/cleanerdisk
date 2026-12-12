@@ -1,25 +1,31 @@
+# Runs on the self-hosted Mac runner. Deliberately NO pull_request trigger:
+# the repo is public, so code from forks must never reach this machine.
 name: CI
+
 on:
   push:
-  pull_request:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:   # manual runs; requires write access to the repo
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    runs-on: macos-26
+    if: github.repository == 'crusell/cleanerdisk'
+    runs-on: [self-hosted, macOS, ARM64, disk-mac]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Select the newest Xcode
-        run: |
-          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
-          sudo xcode-select -s "$X"
-          xcodebuild -version
       - name: Build
         run: swift build
       - name: Tests
         run: swift test
       - name: Bundle
+        # The runner is a background service without keychain access, so sign ad hoc.
         run: CODESIGN_IDENTITY=- scripts/bundle.sh
