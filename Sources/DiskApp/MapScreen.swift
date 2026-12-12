@@ -31,6 +31,7 @@ struct MapScreen: View {
                 .padding(.top, 12)
                 .padding(.bottom, 10)
             if map.scanning { ScanProgress(map: map).padding(.horizontal, 20).padding(.bottom, 6) }
+            if map.droppedChanges { ChangesBanner(app: app).padding(.horizontal, 20).padding(.bottom, 6) }
             ZStack {
                 SunburstMap(model: map, snapshot: map.snapshot, selection: map.selection)
                 CentreLabel(map: map).allowsHitTesting(false)

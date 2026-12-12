@@ -10,7 +10,7 @@ Releases are signed with Developer ID, notarised and built on the maintainer's M
    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account cleanerdisk
    ```
 
-   Put the printed public key in `scripts/Info.plist` as `SUPublicEDKey` (it is an empty placeholder until then, and `release.sh` refuses a real release while it is empty), and set `SUEnableAutomaticChecks` to `<true/>` (a scheduled check while the app runs; PLAN 1.5). Back the private key up at once, outside the repo, and keep the file somewhere safe such as a password manager:
+   Put the printed public key in `scripts/Info.plist` as `SUPublicEDKey` (it is an empty placeholder until then, and `release.sh` refuses a real release while it is empty), and set `SUEnableAutomaticChecks` to `<true/>` (a scheduled check while the app runs; PLAN 1.5). The app does not start Sparkle while the key is empty (`Updater.shared` is nil, Check for Updates… and the Settings controls are disabled); with the key in place it starts at launch with no code change. Back the private key up at once, outside the repo, and keep the file somewhere safe such as a password manager:
 
    ```bash
    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account cleanerdisk -x ~/Documents/cleanerdisk-sparkle.key

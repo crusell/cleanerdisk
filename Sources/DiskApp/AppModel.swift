@@ -26,7 +26,7 @@ import Observation
     }
 
     private func start(root: String, title: String, isVolume: Bool) {
-        map?.stop()
+        map?.close()
         do {
             map = try MapModel(root: root, title: title, isVolume: isVolume)
             error = nil
@@ -43,7 +43,7 @@ import Observation
 
     /// Back to the start screen.
     public func close() {
-        map?.stop()
+        map?.close()
         map = nil
         refresh()
     }
@@ -57,7 +57,6 @@ import Observation
         scan(folder: url.path)
     }
 
-    func openFullDiskAccessSettings() {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")!)
-    }
+    /// "Allow full access…" opens the guide (PLAN 2.2).
+    func openFullDiskAccessSettings() { Onboarding.shared.showGuide() }
 }

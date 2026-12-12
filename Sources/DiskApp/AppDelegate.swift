@@ -23,14 +23,26 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         if !window.setFrameUsingName("Main") { window.center() }
         window.setFrameAutosaveName("Main")
         window.makeKeyAndOrderFront(nil)
+        // Closing the map window quits, even with the welcome or Settings open (PLAN 1.5).
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+            MainActor.assumeIsolated { NSApp.terminate(nil) }
+        }
         NSApp.activate()
         Bench.launched(window, model: model)
+        // Phase 8: the welcome asks for access before the first scan (PLAN risk 3).
+        Onboarding.shared.onChange = { [model] in model.refresh() }
+        if Onboarding.shared.shouldShowAtLaunch { Onboarding.shared.showWelcome(page: Onboarding.shared.launchPage) }
+        _ = Updater.shared
     }
+
+    public func applicationWillTerminate(_ notification: Notification) { model.close() }
 
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     public func applicationDidBecomeActive(_ notification: Notification) {
         if model.map == nil { model.refresh() }
+        Onboarding.shared.refresh()
+        if let map = model.map { Task { await map.applyChanges() } }
     }
 
     // MARK: Quick Look panel
@@ -58,6 +70,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     @objc private func forward(_ sender: Any?) { map?.forward() }
     @objc private func up(_ sender: Any?) { map?.up() }
     @objc private func toggleList(_ sender: Any?) { model.showList.toggle() }
+    @objc private func showAbout(_ sender: Any?) { About.show() }
+    @objc private func showSettings(_ sender: Any?) { SettingsWindow.show() }
+    @objc private func showWelcome(_ sender: Any?) { Onboarding.shared.showWelcome() }
+    @objc private func showGuide(_ sender: Any?) { Onboarding.shared.showGuide() }
+    @objc private func openWebsite(_ sender: Any?) { NSWorkspace.shared.open(About.website) }
 
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
@@ -91,6 +108,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
         let main = NSMenu()
         main.addItem(menu("CleanerDisk", [
+            item("About CleanerDisk", #selector(showAbout(_:)), target: self),
+            Updater.menuItem(),
+            .separator(),
+            item("Settings…", #selector(showSettings(_:)), ",", target: self),
+            .separator(),
             item("Hide CleanerDisk", #selector(NSApplication.hide(_:)), "h", target: NSApp),
             .separator(),
             item("Quit CleanerDisk", #selector(NSApplication.terminate(_:)), "q", target: NSApp),
@@ -120,6 +142,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
                                      item("Zoom", #selector(NSWindow.performZoom(_:)), "", [])])
         main.addItem(window)
         NSApp.windowsMenu = window.submenu
+        let help = menu("Help", [
+            item("Welcome to CleanerDisk", #selector(showWelcome(_:)), target: self),
+            item("Full Disk Access Guide", #selector(showGuide(_:)), target: self),
+            .separator(),
+            item("CleanerDisk Website", #selector(openWebsite(_:)), target: self),
+        ])
+        main.addItem(help)
+        NSApp.helpMenu = help.submenu
         return main
     }
 }
