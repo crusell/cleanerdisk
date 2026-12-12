@@ -29,6 +29,14 @@ import Observation
     var selection: Set<NodeID> = []
     /// Set by the collector when it takes this map.
     @ObservationIgnored weak var collector: Collector?
+    /// The Duplicates view (DupesModel.swift), made when first shown.
+    @ObservationIgnored private var dupesModel: DupesModel?
+    var dupes: DupesModel {
+        if let dupesModel { return dupesModel }
+        let made = DupesModel(map: self)
+        dupesModel = made
+        return made
+    }
 
     private(set) var scanning = false
     private(set) var stopped = false
@@ -134,6 +142,7 @@ import Observation
     /// Stops the scan and the watching for changes; the map is going away.
     func close() {
         stop()
+        dupesModel?.stop()
         changes?.stop()
         changes = nil
     }

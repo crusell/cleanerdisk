@@ -10,7 +10,9 @@ setvbuf(stdout, nil, _IONBF, 0)
 //   swift run UIShots <output folder> --phase8   the welcome, the guide, Settings and About (docs/phases/8)
 let arguments = CommandLine.arguments
 let phase8 = arguments.count == 3 && arguments[2] == "--phase8"
-guard arguments.count == 4 || phase8 else {
+//   swift run UIShots <output folder> --dupes    the Duplicates view (docs/phases/6, DupesUIShots.swift)
+let dupesOnly = arguments.count == 3 && arguments[2] == "--dupes"
+guard arguments.count == 4 || phase8 || dupesOnly else {
     print("usage: UIShots <output folder> <folder to map> <slow folder> | UIShots <output folder> --phase8")
     exit(2)
 }
@@ -113,6 +115,7 @@ func phase8Shots() async {
 Task { @MainActor in
     await pause(0.5)
     if phase8 { await phase8Shots() }
+    if dupesOnly { await dupesShots() }
     let fixtures = try! makeFixtures()
     try! FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     delegate.window.setContentSize(NSSize(width: 1180, height: 760))

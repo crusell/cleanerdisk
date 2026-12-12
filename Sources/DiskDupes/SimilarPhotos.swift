@@ -148,11 +148,12 @@ public enum SimilarPhotos {
 
     // MARK: Group
 
-    /// Groups of similar photos, largest saving first (PLAN 4.4 steps 4 to 6).
-    public static func group(_ photos: [Photo], match: Match) -> [PhotoGroup] {
+    /// Groups of similar photos, largest saving first (PLAN 4.4 steps 4 to 6). `together` lists sets of indices whose
+    /// every pair is a candidate as well, such as the frames of a burst in the Photos library (PLAN 4.10).
+    public static func group(_ photos: [Photo], match: Match, together: [[Int]] = []) -> [PhotoGroup] {
         let limit = threshold(match)
         var sets = UnionFind(photos.count)
-        for (a, b) in candidatePairs(photos) where photos[a].print.distance(to: photos[b].print) < limit {
+        for (a, b) in candidatePairs(photos, together: together) where photos[a].print.distance(to: photos[b].print) < limit {
             sets.union(a, b)
         }
         var components: [Int: [Int]] = [:]
@@ -177,9 +178,13 @@ public enum SimilarPhotos {
 
     /// Pairs worth comparing: near neighbours in capture time, and photos whose hashes share a 16-bit band and differ
     /// in at most 10 bits.
-    static func candidatePairs(_ photos: [Photo]) -> [(Int, Int)] {
+    static func candidatePairs(_ photos: [Photo], together: [[Int]] = []) -> [(Int, Int)] {
         var pairs = Set<UInt64>()
         func add(_ a: Int, _ b: Int) { pairs.insert(UInt64(min(a, b)) << 32 | UInt64(max(a, b))) }
+
+        for set in together {
+            for x in set.indices { for y in set.index(after: x)..<set.endIndex where set[x] != set[y] { add(set[x], set[y]) } }
+        }
 
         let byDate = photos.indices.sorted { photos[$0].captureDate < photos[$1].captureDate }
         for (rank, a) in byDate.enumerated() {

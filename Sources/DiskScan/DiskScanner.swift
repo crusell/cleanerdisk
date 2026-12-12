@@ -178,6 +178,7 @@ public final class DiskScanner: Sendable {
         if raw.fileFlags & UInt32(UF_HIDDEN) != 0 || name.first == 46 { flags.insert(.hidden) }
         if raw.fileFlags & UInt32(SF_RESTRICTED) != 0 { flags.insert(.restricted) }
         if raw.kind == .folder && (raw.device != rootDevice || raw.mountPoint) { flags.insert(.mountPoint) }
+        if raw.kind == .folder && Packages.isPackage(name) { flags.insert(.package) }
         // In iCloud: a file counts 0 here, a folder is not entered (reading it would download its listing).
         if raw.fileFlags & UInt32(SF_DATALESS) != 0 {
             flags.insert(.dataless)

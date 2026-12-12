@@ -16,6 +16,7 @@
     <key>NSDownloadsFolderUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
     <key>NSRemovableVolumesUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
     <key>NSNetworkVolumesUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>CleanerDisk compares the previews on this Mac to find photos that look alike.</string>
     <key>NSFileProviderDomainUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
     <key>SUFeedURL</key><string>https://github.com/crusell/cleanerdisk/releases/latest/download/appcast.xml</string>
     <!-- SUPublicEDKey: PLACEHOLDER, empty until the Sparkle key (account cleanerdisk) exists; see docs/RELEASING.md. -->
