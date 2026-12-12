@@ -14,10 +14,12 @@ let package = Package(
         .target(name: "DiskScan", dependencies: ["DiskCore"]),
         // Exact copies and similar photos (phases 6 and 7).
         .target(name: "DiskDupes", dependencies: ["DiskCore"]),
+        // "What is this?" with the on-device language model (phase 5).
+        .target(name: "DiskExplain"),
         // Everything in the app but `main`, so tests and the screenshot tool can run it with a main of their own.
         .target(
             name: "DiskApp",
-            dependencies: ["DiskCore", "DiskScan", "DiskDupes", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["DiskCore", "DiskScan", "DiskDupes", "DiskExplain", .product(name: "Sparkle", package: "Sparkle")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .executableTarget(name: "CleanerDisk", dependencies: ["DiskApp", "DiskScan"],
@@ -31,5 +33,6 @@ let package = Package(
         .testTarget(name: "DiskScanTests", dependencies: ["DiskScan", "DiskCore"]),
         .testTarget(name: "CleanerDiskTests", dependencies: ["DiskApp", "DiskCore"],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .testTarget(name: "DiskExplainTests", dependencies: ["DiskExplain", "DiskCore"]),
     ]
 )

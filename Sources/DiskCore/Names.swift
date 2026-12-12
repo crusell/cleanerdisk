@@ -28,6 +28,20 @@ final class Names {
         String(decoding: bytes(at: offset), as: UTF8.self)
     }
 
+    /// The offset of a stored name, without storing it.
+    func find(_ name: String) -> UInt32? {
+        let bytes = Array(name.utf8)
+        return bytes.withUnsafeBufferPointer { name in
+            let mask = table.count - 1
+            var slot = Int(truncatingIfNeeded: Self.hash(name)) & mask
+            while table[slot] != 0 {
+                if self.bytes(at: table[slot]).elementsEqual(name) { return table[slot] }
+                slot = (slot + 1) & mask
+            }
+            return nil
+        }
+    }
+
     func intern(_ name: UnsafeBufferPointer<UInt8>) -> UInt32 {
         precondition(name.count <= 255, "names are at most 255 bytes")
         let mask = table.count - 1
