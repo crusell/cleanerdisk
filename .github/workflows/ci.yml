@@ -29,3 +29,5 @@ jobs:
       - name: Bundle
         # The runner is a background service without keychain access, so sign ad hoc.
         run: CODESIGN_IDENTITY=- scripts/bundle.sh
+      - name: Perf gate tests
+        run: python3 -m unittest discover -s scripts/tools
