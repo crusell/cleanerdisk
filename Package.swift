@@ -14,6 +14,8 @@ let package = Package(
         .target(name: "DiskScan", dependencies: ["DiskCore"]),
         // Exact copies and similar photos (phases 6 and 7).
         .target(name: "DiskDupes", dependencies: ["DiskCore"]),
+        // "What is this?" with the on-device language model (phase 5).
+        .target(name: "DiskExplain"),
         .executableTarget(
             name: "CleanerDisk",
             dependencies: ["DiskCore", "DiskScan", "DiskDupes", .product(name: "Sparkle", package: "Sparkle")],
@@ -23,5 +25,6 @@ let package = Package(
         .executableTarget(name: "DiskFixture"),
         .testTarget(name: "DiskCoreTests", dependencies: ["DiskCore"]),
         .testTarget(name: "DiskScanTests", dependencies: ["DiskScan", "DiskCore"]),
+        .testTarget(name: "DiskExplainTests", dependencies: ["DiskExplain", "DiskCore"]),
     ]
 )

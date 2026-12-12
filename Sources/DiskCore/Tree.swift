@@ -80,7 +80,7 @@ public final class Tree {
     private let firstChildren = Column<UInt32>()
     private let childCounts = Column<UInt32>()
     private let descendantCounts = Column<UInt32>()
-    private let names = Names()
+    let names = Names()
     /// Kept apart from the other names: a path can be longer than 255 bytes.
     private let rootName: String
 
@@ -99,6 +99,9 @@ public final class Tree {
     public func allocated(_ id: NodeID) -> UInt64 { allocatedSizes[Int(id)] }
     public func logical(_ id: NodeID) -> UInt64 { logicalSizes[Int(id)] }
     public func name(_ id: NodeID) -> String { id == 0 ? rootName : names.string(at: nameOffsets[Int(id)]) }
+
+    /// A file's modification time in seconds since 2001; 0 for folders.
+    public func modified(_ id: NodeID) -> UInt32 { flags(id).isFolder ? 0 : aux[Int(id)] }
 
     /// Adds flags to a node, such as `notRead` for a folder that could not be opened.
     public func insert(_ extra: NodeFlags, into id: NodeID) { flagBits[Int(id)] |= extra.rawValue }

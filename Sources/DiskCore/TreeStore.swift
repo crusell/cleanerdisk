@@ -1,3 +1,5 @@
+import Foundation
+
 /// The only owner of the tree (PLAN 3.3). Everything else gets plain values from it.
 public actor TreeStore {
     private let tree: Tree
@@ -41,6 +43,20 @@ public actor TreeStore {
     }
 
     public func path(_ id: NodeID) -> String { tree.path(id) }
+
+    /// Known space rows (PLAN 4.5). `rootPath` is the root's display path, such as "/" for the Data volume.
+    public func knownPlaces(rootPath: String, context: HomeContext, now: Date = Date(),
+                            minimumSize: UInt64 = KnownPlaces.minimumSize) -> [KnownMatch] {
+        tree.knownPlaces(rootPath: rootPath, context: context, now: now, minimumSize: minimumSize)
+    }
+
+    /// Whether a node may go to the collector (PLAN 5), with the facts the tree knows filled in.
+    public func safety(_ id: NodeID, rootPath: String, context: HomeContext, volume: Safety.Volume = .init(),
+                       isRunningApp: Bool = false) -> Safety.Verdict {
+        let item = Safety.Item(flags: tree.flags(id), itemCount: tree.descendants(id), isRunningApp: isRunningApp,
+                               holdsNeverOffer: tree.holdsNeverOffer(id, rootPath: rootPath, context: context))
+        return Safety.check(tree.displayPath(id, rootPath: rootPath), item, volume: volume, context: context)
+    }
 }
 
 /// One node as plain values.
