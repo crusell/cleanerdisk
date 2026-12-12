@@ -166,7 +166,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             item("Forward", #selector(forward(_:)), "]", target: self),
             item("Enclosing Folder", #selector(self.up(_:)), up, target: self),
         ]))
-        let window = menu("Window", [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+        let window = menu("Window", [item("Minimise", #selector(NSWindow.performMiniaturize(_:)), "m"),
                                      item("Zoom", #selector(NSWindow.performZoom(_:)), "", [])])
         main.addItem(window)
         NSApp.windowsMenu = window.submenu
