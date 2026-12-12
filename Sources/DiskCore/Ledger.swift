@@ -43,4 +43,7 @@ public struct Ledger: Sendable, Equatable {
         purgeable = min(v.availableForImportantUsage - min(v.availableForImportantUsage, v.available), used)
         countedTwice = scanned - found
     }
+
+    /// The bar's four parts; equals `capacity`.
+    public var total: UInt64 { found + notRead + otherVolumes + free }
 }

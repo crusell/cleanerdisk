@@ -22,5 +22,6 @@ let package = Package(
         // Builds fixture trees for tests and the perf gate. Not part of the app bundle.
         .executableTarget(name: "DiskFixture"),
         .testTarget(name: "DiskCoreTests", dependencies: ["DiskCore"]),
+        .testTarget(name: "DiskScanTests", dependencies: ["DiskScan", "DiskCore"]),
     ]
 )
