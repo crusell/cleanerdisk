@@ -106,6 +106,30 @@ public final class Tree {
     /// Adds flags to a node, such as `notRead` for a folder that could not be opened.
     public func insert(_ extra: NodeFlags, into id: NodeID) { flagBits[Int(id)] |= extra.rawValue }
 
+    public func clear(_ extra: NodeFlags, from id: NodeID) { flagBits[Int(id)] &= ~extra.rawValue }
+
+    /// Takes a node out of the sizes and counts of every folder above it, or puts it back (moved to the Trash, or
+    /// that undone). The node keeps its own sizes; layout and rows skip it while it is `removed`.
+    public func setRemoved(_ id: NodeID, _ removed: Bool) {
+        guard id != 0, flags(id).contains(.removed) != removed else { return }
+        if removed { insert(.removed, into: id) } else { clear(.removed, from: id) }
+        let allocated = allocatedSizes[Int(id)], logical = logicalSizes[Int(id)], below = descendants(id) + 1
+        var node = parent(id)
+        while node != Self.none {
+            let i = Int(node)
+            if removed {
+                allocatedSizes[i] -= allocated
+                logicalSizes[i] -= logical
+                descendantCounts[Int(aux[i])] -= below
+            } else {
+                allocatedSizes[i] += allocated
+                logicalSizes[i] += logical
+                descendantCounts[Int(aux[i])] += below
+            }
+            node = parents[i]
+        }
+    }
+
     /// Same as `name` when the bytes are the same: interned names share one offset.
     func nameOffset(_ id: NodeID) -> UInt32 { nameOffsets[Int(id)] }
 

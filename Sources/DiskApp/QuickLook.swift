@@ -29,6 +29,8 @@ enum ItemMenu {
         menu.addItem(item(cloud ? "In the cloud" : "Quick Look", enabled: !cloud) { model.quickLook(ids) })
         menu.addItem(item("Reveal in Finder") { model.reveal(ids) })
         menu.addItem(item("Copy Path") { model.copyPath(ids) })
+        menu.addItem(.separator())
+        menu.addItem(item("Add to Collector") { Task { await model.collector?.add(ids) } })
         return menu
     }
 

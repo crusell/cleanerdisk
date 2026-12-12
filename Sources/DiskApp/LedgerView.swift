@@ -59,6 +59,7 @@ struct LedgerView: View {
                             bytes: purgeable) { EmptyView() }
                 }
                 Spacer(minLength: 0)
+                CollectorCaption(collector: app.collector)
                 if map.cloudBytes > 0 {
                     caption("In the cloud: at least \(Format.bytes(map.cloudBytes)), not on this Mac", topic: .cloud,
                             bytes: map.cloudBytes) {

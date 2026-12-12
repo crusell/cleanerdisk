@@ -10,7 +10,7 @@ struct ItemList: View {
     var body: some View {
         let rows = map.snapshot?.rows ?? []
         let total = map.snapshot?.focusSize ?? 0
-        Table(rows, selection: $map.selection) {
+        Table(of: ListRow.self, selection: $map.selection) {
             TableColumn("Name") { row in
                 HStack(spacing: 6) {
                     Image(nsImage: Icons.icon(name: row.name, flags: row.flags)).resizable().frame(width: 16, height: 16)
@@ -56,6 +56,9 @@ struct ItemList: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(52)
+        } rows: {
+            // Dragged to the collector or out to Finder as file URLs (PLAN 2.4).
+            ForEach(rows) { row in TableRow(row).draggable(map.url(ofRow: row)) }
         }
         .contextMenu(forSelectionType: NodeID.self) { ids in
             if !ids.isEmpty {
@@ -63,6 +66,8 @@ struct ItemList: View {
                     .disabled(!map.canQuickLook(ids))
                 Button("Reveal in Finder") { map.reveal(ids) }
                 Button("Copy Path") { map.copyPath(ids) }
+                Divider()
+                Button("Add to Collector") { Task { await map.collector?.add(ids) } }
             }
         } primaryAction: { ids in
             if ids.count == 1, let id = ids.first { map.activate(id) } else { map.quickLook(ids) }

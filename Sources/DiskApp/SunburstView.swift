@@ -218,15 +218,49 @@ final class SunburstView: NSView {
         NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
     }
 
+    /// A slice under the button: pressed on release, or dragged out once the pointer moves (PLAN 2.4).
+    private var pressed: (arc: Arc, point: CGPoint, clicks: Int)?
+    /// The pressed slice's paths, or the selection's when the slice is in it; fetched on mouse down.
+    private var dragURLs: [URL] = []
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        guard let model, !animating, let hit = hit(convert(event.locationInWindow, from: nil)), let snapshot else { return }
+        pressed = nil
+        dragURLs = []
+        let point = convert(event.locationInWindow, from: nil)
+        guard let model, !animating, let hit = hit(point), let snapshot else { return }
         switch hit {
         case .centre:
             if event.clickCount == 1 { model.up() }
         case .arc(let i):
-            press(snapshot.arcs[i], clicks: event.clickCount)
+            let arc = snapshot.arcs[i]
+            pressed = (arc, point, event.clickCount)
+            guard !arc.isSmallerItems else { return }
+            let ids = model.selection.contains(arc.id) ? model.selection.sorted() : [arc.id]
+            Task { [weak self, model] in
+                let paths = await model.store.paths(ids)
+                if let self, self.pressed?.arc == arc { self.dragURLs = paths.map { URL(fileURLWithPath: $0) } }
+            }
         }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        guard let pressed, !dragURLs.isEmpty, hypot(point.x - pressed.point.x, point.y - pressed.point.y) > 4 else { return }
+        self.pressed = nil
+        let items = dragURLs.map { url in
+            let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+            item.setDraggingFrame(NSRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32),
+                                  contents: Icons.icon(name: url.lastPathComponent, flags: pressed.arc.flags))
+            return item
+        }
+        beginDraggingSession(with: items, event: event, source: self)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let pressed else { return }
+        self.pressed = nil
+        press(pressed.arc, clicks: pressed.clicks)
     }
 
     /// A click on a slice: folders become the centre, files are selected, double-click opens Quick Look.
@@ -308,6 +342,10 @@ final class SunburstView: NSView {
                 element.setAccessibilityCustomActions([
                     NSAccessibilityCustomAction(name: "Quick Look") { model.quickLook([arc.id]); return true },
                     NSAccessibilityCustomAction(name: "Reveal in Finder") { model.reveal([arc.id]); return true },
+                    NSAccessibilityCustomAction(name: "Add to Collector") {
+                        Task { await model.collector?.add([arc.id]) }
+                        return true
+                    },
                 ])
             }
             return element
@@ -331,6 +369,13 @@ final class SunburstView: NSView {
         }
         let xs = points.map(\.x), ys = points.map(\.y)
         return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+    }
+}
+
+extension SunburstView: NSDraggingSource {
+    /// Copy only: Finder copies, and never moves, what is dragged out of the map.
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        .copy
     }
 }
 

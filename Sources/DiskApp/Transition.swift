@@ -44,8 +44,12 @@ nonisolated enum Transition: Equatable {
         out.reserveCapacity(new.arcs.count + (kind == .none ? 0 : old?.arcs.count ?? 0))
         let rings = Float(new.geometry.rings)
         func instance(_ arc: Arc, from: SIMD4<Float>, to: SIMD4<Float>, alpha: SIMD2<Float>, index: Int?) -> ArcInstance {
-            ArcInstance(from: from, to: to, colour: colour(arc), alpha: alpha,
-                        style: arc.flags.contains(.notRead) ? ArcInstance.striped : 0,
+            // Collected slices are striped and dimmed (PLAN 2.7).
+            let collected = arc.flags.contains(.collected)
+            var rgba = colour(arc)
+            if collected { rgba = simd_mix(rgba, SIMD4(0.5, 0.5, 0.5, rgba.w), SIMD4(repeating: 0.5)) }
+            return ArcInstance(from: from, to: to, colour: rgba, alpha: alpha,
+                        style: arc.flags.contains(.notRead) || collected ? ArcInstance.striped : 0,
                         index: index.map(UInt32.init) ?? ArcInstance.none)
         }
         if kind != .none, let old {

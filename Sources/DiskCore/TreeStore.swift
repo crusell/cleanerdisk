@@ -49,6 +49,37 @@ public actor TreeStore {
 
     public func name(_ id: NodeID) -> String { tree.name(id) }
 
+    /// The node at a path under the root, if the scan has it (a drop from Finder or the list).
+    public func id(forPath path: String) -> NodeID? {
+        let root = tree.name(0)
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        guard path == root || path.hasPrefix(prefix) else { return nil }
+        var node: NodeID = 0
+        for part in path.dropFirst(root.count).split(separator: "/") {
+            guard let child = tree.children(node).first(where: {
+                !tree.flags($0).contains(.removed) && tree.name($0) == part
+            }) else { return nil }
+            node = child
+        }
+        return node
+    }
+
+    /// Marks nodes and everything inside them as collected (PLAN 2.7), or clears the mark.
+    public func setCollected(_ ids: [NodeID], _ on: Bool) {
+        generation += 1
+        var stack = ids
+        while let id = stack.popLast() {
+            if on { tree.insert(.collected, into: id) } else { tree.clear(.collected, from: id) }
+            stack.append(contentsOf: tree.children(id))
+        }
+    }
+
+    /// Takes nodes out of the tree after a move to the Trash, or puts them back after Undo.
+    public func setRemoved(_ ids: [NodeID], _ removed: Bool) {
+        generation += 1
+        for id in ids { tree.setRemoved(id, removed) }
+    }
+
     /// Length of the files that are only in the cloud (dataless): not on this Mac, so outside the map's total
     /// (PLAN 4.7). Folders in the cloud are never listed, so what is inside them is not known and not counted.
     public func cloudBytes() -> UInt64 {

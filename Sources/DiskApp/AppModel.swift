@@ -7,9 +7,12 @@ import Observation
     private(set) var volumes: [Volume] = []
     private(set) var fullDiskAccess = false
     /// Set directly only by the benches, to show a tree built in memory.
-    public internal(set) var map: MapModel?
+    public internal(set) var map: MapModel? {
+        didSet { collector.attach(map) }
+    }
     private(set) var error: String?
     var showList = true
+    let collector = Collector()
 
     public init() { refresh() }
 

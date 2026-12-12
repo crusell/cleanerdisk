@@ -35,6 +35,7 @@ struct MapScreen: View {
                 SunburstMap(model: map, snapshot: map.snapshot, selection: map.selection)
                 CentreLabel(map: map).allowsHitTesting(false)
                 HoverCard(map: map).allowsHitTesting(false)
+                CollectorOverlay(collector: app.collector)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
