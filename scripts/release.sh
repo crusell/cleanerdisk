@@ -36,6 +36,7 @@ BUNDLE_APP=$APP CODESIGN_IDENTITY=$ID BUILD_FLAGS="--arch arm64 --arch x86_64" S
 # Captured first: grep -q closing the pipe early would fail the pipeline under pipefail.
 entitlements=$(codesign -d --entitlements - $APP 2>/dev/null)
 [[ $entitlements != *get-task-allow* ]] || { echo "get-task-allow present"; exit 1; }
+[[ $entitlements == *photos-library* ]] || { echo "photos-library entitlement missing"; exit 1; }
 [[ $(codesign -dv $APP 2>&1) == *"(runtime)"* ]] || { echo "hardened runtime missing"; exit 1; }
 archs=$(lipo -archs $APP/Contents/MacOS/CleanerDisk)
 [[ $archs == *arm64* && $archs == *x86_64* ]] || { echo "not universal: $archs"; exit 1; }
