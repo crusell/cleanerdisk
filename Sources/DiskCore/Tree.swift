@@ -255,3 +255,37 @@ extension Tree {
         return id
     }
 }
+
+/// A file as plain values, for the duplicate finders.
+public struct FileRecord: Sendable, Equatable {
+    public var id: NodeID
+    public var path: String
+    public var flags: NodeFlags
+    public var allocated: UInt64
+    public var logical: UInt64
+}
+
+extension Tree {
+    /// Regular files below `root` of at least `minSize` bytes. Files and folders with any of the `excluding` flags are
+    /// left out, and a folder is entered only if `enter` accepts its path.
+    public func files(under root: NodeID = 0, minSize: UInt64, excluding: NodeFlags,
+                      enter: (String) -> Bool) -> [FileRecord] {
+        var result: [FileRecord] = []
+        var stack = [(root, path(root))]
+        while let (folder, folderPath) = stack.popLast() {
+            let prefix = folderPath.hasSuffix("/") ? folderPath : folderPath + "/"
+            for id in children(folder) {
+                let flags = flags(id)
+                guard flags.isDisjoint(with: excluding) else { continue }
+                if flags.isFolder {
+                    let childPath = prefix + name(id)
+                    if enter(childPath) { stack.append((id, childPath)) }
+                } else if flags.kind == .file && logical(id) >= minSize {
+                    result.append(FileRecord(id: id, path: prefix + name(id), flags: flags, allocated: allocated(id),
+                                             logical: logical(id)))
+                }
+            }
+        }
+        return result
+    }
+}

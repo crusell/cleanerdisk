@@ -34,6 +34,6 @@ let package = Package(
         .testTarget(name: "CleanerDiskTests", dependencies: ["DiskApp", "DiskCore"],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "DiskExplainTests", dependencies: ["DiskExplain", "DiskCore"]),
-        .testTarget(name: "DiskDupesTests", dependencies: ["DiskDupes", "DiskCore"]),
+        .testTarget(name: "DiskDupesTests", dependencies: ["DiskDupes", "DiskScan", "DiskCore"]),
     ]
 )

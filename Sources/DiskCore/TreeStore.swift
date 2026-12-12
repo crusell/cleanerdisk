@@ -93,6 +93,12 @@ extension TreeStore {
     public func node(atRelativePath path: String) -> NodeID? {
         tree.node(at: path.split(separator: "/"))
     }
+
+    /// See `Tree.files(under:minSize:excluding:enter:)`.
+    public func files(under root: NodeID = 0, minSize: UInt64, excluding: NodeFlags,
+                      enter: @Sendable (String) -> Bool) -> [FileRecord] {
+        tree.files(under: root, minSize: minSize, excluding: excluding, enter: enter)
+    }
 }
 
 /// One node as plain values.

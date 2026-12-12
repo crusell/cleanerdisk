@@ -2,6 +2,7 @@ import Foundation
 
 // Writes fixture trees for the scanner tests and the perf gate (PLAN 7, 8). Deterministic from the seed.
 //   DiskFixture --tree 1m [--out build/fixtures/tree-1m] [--seed 1]
+//   DiskFixture --dupes 4g [--out build/fixtures/dupes-4g]
 // A tree of N files has N/10 folders, at most 12 deep, file sizes skewed towards small. Writes <out>.json beside the
 // tree with the counts, and leaves a finished tree alone.
 
@@ -34,6 +35,47 @@ struct SplitMix {
         z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
         return z ^ (z >> 31)
     }
+}
+
+// Exact copies for the full-hashing bench: groups of three (every fourth a pair), 8 to 120 MB, one 1 MB random block
+// per group repeated. Everything in it is a copy of something.
+if let label = argument(after: "--dupes") {
+    guard label.hasSuffix("g"), let gigabytes = Int(label.dropLast()), gigabytes > 0 else {
+        fail("usage: DiskFixture --dupes <gigabytes, such as 4g> [--out <folder>]")
+    }
+    let out = argument(after: "--out") ?? "build/fixtures/dupes-\(label)"
+    let fm = FileManager.default
+    if fm.fileExists(atPath: out + ".json") {
+        print("\(out) exists")
+        exit(0)
+    }
+    guard !fm.fileExists(atPath: out) else { fail("\(out) exists without \(out).json; remove it first.") }
+    try fm.createDirectory(atPath: out, withIntermediateDirectories: true)
+    let free = try URL(fileURLWithPath: out).resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity ?? 0
+    guard free >= gigabytes * 1_000_000_000 + 20_000_000_000 else { fail("Not enough free space; not writing fixtures.") }
+    var random = SplitMix(state: 1)
+    var written = 0, group = 0
+    while written < gigabytes * 1_000_000_000 {
+        let size = (8 + Int(random.next() % 113)) << 20
+        let block = (0..<(1 << 17)).map { _ in random.next() }
+        let copies = group % 4 == 3 ? 2 : 3
+        for copy in 0..<copies {
+            let path = "\(out)/group \(group) copy \(copy).dat"
+            let fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0o644)
+            guard fd >= 0 else { fail("open \(path): \(String(cString: strerror(errno)))") }
+            block.withUnsafeBytes { bytes in
+                for _ in 0..<(size >> 20) where write(fd, bytes.baseAddress, 1 << 20) != 1 << 20 {
+                    fail("write \(path): \(String(cString: strerror(errno)))")
+                }
+            }
+            close(fd)
+        }
+        written += size * copies
+        group += 1
+    }
+    try Data("{\"groups\":\(group),\"logicalBytes\":\(written)}\n".utf8).write(to: URL(fileURLWithPath: out + ".json"))
+    print("Wrote \(group) groups, \(written) bytes, to \(out)")
+    exit(0)
 }
 
 guard let label = argument(after: "--tree"), let files = count(label), files > 0 else {
