@@ -23,5 +23,6 @@ let package = Package(
         .executableTarget(name: "DiskFixture"),
         .testTarget(name: "DiskCoreTests", dependencies: ["DiskCore"]),
         .testTarget(name: "DiskScanTests", dependencies: ["DiskScan", "DiskCore"]),
+        .testTarget(name: "DiskDupesTests", dependencies: ["DiskDupes", "DiskScan", "DiskCore"]),
     ]
 )

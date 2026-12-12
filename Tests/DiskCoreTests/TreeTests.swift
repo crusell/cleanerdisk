@@ -160,4 +160,15 @@ func smallTree() -> Tree {
         #expect(snapshot.focusSize == 4096)
         #expect(await store.path(1) == "r/f")
     }
+
+    @Test func filesListsWhatTheFindersMayRead() {
+        let tree = smallTree()
+        let all = tree.files(minSize: 0, excluding: [], enter: { _ in true })
+        #expect(Set(all.map(\.path)) == ["/Volumes/Test/c", "/Volumes/Test/a/x", "/Volumes/Test/a/y", "/Volumes/Test/a/b/z"])
+        #expect(all.first { $0.path.hasSuffix("/x") } == FileRecord(id: 4, path: "/Volumes/Test/a/x", flags: [],
+                                                                     allocated: 100, logical: 90))
+        let some = tree.files(minSize: 20, excluding: .hidden, enter: { $0 != "/Volumes/Test/a/b" })
+        #expect(Set(some.map(\.path)) == ["/Volumes/Test/a/x", "/Volumes/Test/a/y"])
+        #expect(tree.files(under: 6, minSize: 0, excluding: [], enter: { _ in true }).map(\.id) == [7])
+    }
 }
