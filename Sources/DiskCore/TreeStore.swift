@@ -41,6 +41,22 @@ public actor TreeStore {
     }
 
     public func path(_ id: NodeID) -> String { tree.path(id) }
+
+    /// Several paths in one hop.
+    public func paths(_ ids: [NodeID]) -> [String] { ids.map(tree.path) }
+
+    public func name(_ id: NodeID) -> String { tree.name(id) }
+
+    /// Length of the files that are only in the cloud (dataless): not on this Mac, so outside the map's total
+    /// (PLAN 4.7). Folders in the cloud are never listed, so what is inside them is not known and not counted.
+    public func cloudBytes() -> UInt64 {
+        var sum: UInt64 = 0
+        for id in 0..<NodeID(tree.count) {
+            let flags = tree.flags(id)
+            if flags.contains(.dataless), !flags.isFolder { sum += tree.logical(id) }
+        }
+        return sum
+    }
 }
 
 /// One node as plain values.

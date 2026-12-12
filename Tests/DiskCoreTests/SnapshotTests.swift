@@ -109,7 +109,7 @@ import Testing
         #expect(snapshot.breadcrumb.map(\.name) == ["/Volumes/Test", "a"])
         #expect(snapshot.focusSize == 180)
         let b = smallTree().snapshot(focus: 6, geometry: geometry)
-        #expect(b.rows.first == ListRow(id: 7, name: "z", allocated: 30, items: 0, flags: .hidden))
+        #expect(b.rows.first == ListRow(id: 7, name: "z", allocated: 30, logical: 25, items: 0, flags: .hidden))
     }
 }
 

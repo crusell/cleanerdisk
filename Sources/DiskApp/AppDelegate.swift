@@ -1,0 +1,146 @@
+import AppKit
+import QuickLookUI
+import SwiftUI
+
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    public private(set) var window: NSWindow!
+    public let model = AppModel()
+
+    public override init() { super.init() }
+
+    public func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = SunburstRenderer.shared  // compiles the shader in the background while the window comes up
+        NSApp.mainMenu = makeMenu()
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        window.title = "CleanerDisk"
+        window.contentMinSize = NSSize(width: 900, height: 600)
+        let host = NSHostingView(rootView: RootView(app: model))
+        host.sceneBridgingOptions = [.toolbars]
+        window.contentView = host
+        window.toolbarStyle = .unified
+        if !window.setFrameUsingName("Main") { window.center() }
+        window.setFrameAutosaveName("Main")
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        Bench.launched(window, model: model)
+    }
+
+    public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    public func applicationDidBecomeActive(_ notification: Notification) {
+        if model.map == nil { model.refresh() }
+    }
+
+    // MARK: Quick Look panel
+
+    nonisolated public override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel!) -> Bool { true }
+    nonisolated public override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        MainActor.assumeIsolated { panel.dataSource = QuickLook.shared }
+    }
+    nonisolated public override func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        MainActor.assumeIsolated { panel.dataSource = nil }
+    }
+
+    // MARK: Menu
+
+    private var map: MapModel? { model.map }
+
+    @objc private func chooseFolder(_ sender: Any?) { model.chooseFolder() }
+    @objc private func rescan(_ sender: Any?) { model.rescan() }
+    @objc private func stop(_ sender: Any?) { map?.stop() }
+    @objc private func showDisks(_ sender: Any?) { model.close() }
+    @objc private func quickLook(_ sender: Any?) { map.map { $0.quickLook($0.selection) } }
+    @objc private func reveal(_ sender: Any?) { map.map { $0.reveal($0.selection) } }
+    @objc private func copyPath(_ sender: Any?) { map.map { $0.copyPath($0.selection) } }
+    @objc private func back(_ sender: Any?) { map?.back() }
+    @objc private func forward(_ sender: Any?) { map?.forward() }
+    @objc private func up(_ sender: Any?) { map?.up() }
+    @objc private func toggleList(_ sender: Any?) { model.showList.toggle() }
+
+    public func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(rescan(_:)), #selector(showDisks(_:)), #selector(toggleList(_:)): return map != nil
+        case #selector(stop(_:)): return map?.scanning == true
+        case #selector(quickLook(_:)): return map.map { $0.canQuickLook($0.selection) } ?? false
+        case #selector(reveal(_:)), #selector(copyPath(_:)): return map?.selection.isEmpty == false
+        case #selector(back(_:)): return map?.backStack.isEmpty == false
+        case #selector(forward(_:)): return map?.forwardStack.isEmpty == false
+        case #selector(up(_:)): return map?.canGoUp == true
+        default: return true
+        }
+    }
+
+    private func makeMenu() -> NSMenu {
+        func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+            let submenu = NSMenu(title: title)
+            items.forEach(submenu.addItem)
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = submenu
+            return item
+        }
+        /// Without a target, the item goes down the responder chain.
+        func item(_ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command,
+                  target: AnyObject? = nil) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            item.target = target
+            return item
+        }
+        let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+        let main = NSMenu()
+        main.addItem(menu("CleanerDisk", [
+            item("Hide CleanerDisk", #selector(NSApplication.hide(_:)), "h", target: NSApp),
+            .separator(),
+            item("Quit CleanerDisk", #selector(NSApplication.terminate(_:)), "q", target: NSApp),
+        ]))
+        main.addItem(menu("File", [
+            item("Choose Folder…", #selector(chooseFolder(_:)), "o", target: self),
+            item("Rescan", #selector(rescan(_:)), "r", target: self),
+            item("Stop", #selector(stop(_:)), ".", target: self),
+            item("All Disks", #selector(showDisks(_:)), target: self),
+            .separator(),
+            item("Quick Look", #selector(quickLook(_:)), target: self),
+            item("Reveal in Finder", #selector(reveal(_:)), "r", [.command, .shift], target: self),
+            item("Copy Path", #selector(copyPath(_:)), "c", [.command, .option], target: self),
+            .separator(),
+            item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
+        ]))
+        // Standard edit actions go down the responder chain.
+        main.addItem(menu("Edit", [item("Copy", #selector(NSText.copy(_:)), "c"),
+                                   item("Select All", #selector(NSText.selectAll(_:)), "a")]))
+        main.addItem(menu("View", [item("Show or Hide List", #selector(toggleList(_:)), "s", [.command, .control], target: self)]))
+        main.addItem(menu("Go", [
+            item("Back", #selector(back(_:)), "[", target: self),
+            item("Forward", #selector(forward(_:)), "]", target: self),
+            item("Enclosing Folder", #selector(self.up(_:)), up, target: self),
+        ]))
+        let window = menu("Window", [item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+                                     item("Zoom", #selector(NSWindow.performZoom(_:)), "", [])])
+        main.addItem(window)
+        NSApp.windowsMenu = window.submenu
+        return main
+    }
+}
+
+// MARK: Used by UIShots
+
+extension AppDelegate {
+    /// Puts the pointer, as far as the map knows, on the largest slice of a ring.
+    public func hoverLargestSlice(ring: Int) {
+        guard let view = window.contentView?.firstSubview(of: SunburstView.self), let snapshot = view.snapshot,
+              let arc = snapshot.arcs(ring: ring).filter({ !$0.isSmallerItems }).max(by: { $0.size < $1.size }) else { return }
+        let angle = (arc.start + arc.end) / 2, r = snapshot.geometry.midRadius(ring: ring)
+        view.hover(at: CGPoint(x: view.bounds.midX + sin(angle) * r, y: view.bounds.midY - cos(angle) * r))
+    }
+}
+
+private extension NSView {
+    func firstSubview<T: NSView>(of type: T.Type) -> T? {
+        for view in subviews {
+            if let match = view as? T ?? view.firstSubview(of: type) { return match }
+        }
+        return nil
+    }
+}

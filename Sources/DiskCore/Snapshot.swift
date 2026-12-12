@@ -34,6 +34,8 @@ public struct Arc: Sendable, Equatable {
     public var flags: NodeFlags
     public var start: Double
     public var end: Double
+    /// Allocated bytes the slice stands for; for "smaller items", the sum of the small children.
+    public var size: UInt64
 
     public var isSmallerItems: Bool { colour == Arc.grey }
 }
@@ -42,6 +44,8 @@ public struct ListRow: Sendable, Equatable {
     public var id: NodeID
     public var name: String
     public var allocated: UInt64
+    /// Length in bytes; what a file in the cloud would take once downloaded.
+    public var logical: UInt64
     public var items: UInt32
     public var flags: NodeFlags
 }
@@ -107,7 +111,7 @@ extension Tree {
         // A full sort of the focus's children; fine for folders up to tens of thousands of entries.
         let children = self.children(focus).map { (size: allocated($0), id: $0) }.sorted(by: largestFirst)
         let rows = children.prefix(rowLimit).map {
-            ListRow(id: $0.id, name: name($0.id), allocated: $0.size, items: descendants($0.id), flags: flags($0.id))
+            ListRow(id: $0.id, name: name($0.id), allocated: $0.size, logical: logical($0.id), items: descendants($0.id), flags: flags($0.id))
         }
         let crumbs = ancestors(focus).reversed().map { Crumb(id: $0, name: name($0)) }
         return MapSnapshot(generation: generation, focus: focus, focusSize: allocated(focus), geometry: geometry,
@@ -153,12 +157,13 @@ private struct Layout {
             let end = a0 + span * Double(sum) / Double(total)
             let flags = tree.flags(child)
             let hue = colour ?? UInt8(rank % 8)
-            rings[ring - 1].append(Arc(id: child, ring: UInt8(ring), colour: hue, flags: flags, start: start, end: end))
+            rings[ring - 1].append(Arc(id: child, ring: UInt8(ring), colour: hue, flags: flags, start: start, end: end,
+                                           size: size))
             if flags.isFolder { place(folder: child, ring: ring + 1, from: start, to: end, colour: hue) }
         }
         if sum < total {
             rings[ring - 1].append(Arc(id: folder, ring: UInt8(ring), colour: Arc.grey, flags: [],
-                                       start: a0 + span * Double(sum) / Double(total), end: a1))
+                                       start: a0 + span * Double(sum) / Double(total), end: a1, size: total - sum))
         }
         scratch[ring - 1] = wide
     }

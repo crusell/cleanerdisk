@@ -14,6 +14,7 @@ One job: show where the space went, and let the user free it safely.
 2. **Nothing is deleted here.** Things go to the Trash, after a confirmation that lists them. The app says truthfully that space is free only once the Trash is emptied. It never empties the Trash, never asks for an admin password, never runs anything as root.
 3. **Fast enough to not think about.** First slices on screen within 300 ms of starting a scan; a million files in about two seconds; every frame under 8.3 ms.
 4. **Small.** One window, three views, one dependency (Sparkle). No database, no helper, no background agent.
+5. **Start, use, quit (user rule).** A regular Dock app with one window. No menu bar item, no launch at login, no login item, no helper, no background agent, nothing left running. Closing the window quits the app (`applicationShouldTerminateAfterLastWindowClosed` = true). Scans, searches and FSEvents stop with the window. Sparkle checks only while the app is open (scheduled check at launch, no background download).
 5. **Honest sizes.** Allocated size on disk is the number shown and summed. Hard links count once. Clones, purgeable space, snapshots and files that live in iCloud are labelled as what they are.
 
 ### In v0.1.0
