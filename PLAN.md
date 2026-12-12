@@ -14,6 +14,7 @@ One job: show where the space went, and let the user free it safely.
 2. **Nothing is deleted here.** Things go to the Trash, after a confirmation that lists them. The app says truthfully that space is free only once the Trash is emptied. It never empties the Trash, never asks for an admin password, never runs anything as root.
 3. **Fast enough to not think about.** First slices on screen within 300 ms of starting a scan; a million files in about two seconds; every frame under 8.3 ms.
 4. **Small.** One window, three views, one dependency (Sparkle). No database, no helper, no background agent.
+5. **Start, use, quit (user rule).** A regular Dock app with one window. No menu bar item, no launch at login, no login item, no helper, no background agent, nothing left running. Closing the window quits the app (`applicationShouldTerminateAfterLastWindowClosed` = true). Scans, searches and FSEvents stop with the window. Sparkle checks only while the app is open (scheduled check at launch, no background download).
 5. **Honest sizes.** Allocated size on disk is the number shown and summed. Hard links count once. Clones, purgeable space, snapshots and files that live in iCloud are labelled as what they are.
 
 ### In v0.1.0
@@ -270,6 +271,15 @@ Claude Code and the Claude desktop app can quietly fill a disk (the user lost 25
 - `<any scanned folder>/.claude/worktrees/*`: git worktrees made by sessions, each a full checkout (often with build output and node_modules). Found by the scanner during a normal scan, not a fixed path.
 Safety: never offer `~/.claude/settings*.json`, `CLAUDE.md`, `skills/`, `plugins/`, `projects/*/memory/`, credentials or `sessions/` state. Caution note on every row while any `claude` process or the Claude app runs ("Quit Claude sessions first; running sessions may still write here"). Worktree rows add: "Afterwards run git worktree prune in the repository." Sizes only; file contents are never read. In-app text may name Claude (Apple-style exception like Xcode); the website page asks the user before naming it.
 Built in phase 5 with the rest of Known space; rule tests use a fixture home folder.
+
+### 4.7 Cloud files: physical files only (user rule, 2026-12-12, overrides anything else here)
+CleanerDisk must never cause a download from iCloud Drive, OneDrive, Dropbox, ownCloud/Nextcloud, Google Drive, Box or any other sync provider. Only files physically on the Mac are read.
+- Process-wide, first thing in `main`: `setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF)`, so any accidental open of a dataless file or folder fails instead of downloading. Thread-level setting stays as a second guard. A test proves the process policy is set at launch.
+- Dataless (`SF_DATALESS`) files and folders: sizes come from metadata only; folders are never listed; files are never opened, hashed, thumbnailed, Quick Looked or fed to Vision. In the map they show as "In the cloud" with their logical size, outside the "on this Mac" total (the ledger shows them as their own part, not counted against capacity).
+- Cloud roots, detected by path and by File Provider: `~/Library/Mobile Documents`, `~/Library/CloudStorage/*` (OneDrive, Dropbox, Google Drive, Box, ownCloud, Nextcloud and other File Provider apps), plus legacy sync folders that resolve into those. Duplicates and similar photos skip cloud roots entirely, even for local copies, by default.
+- Quick Look, thumbnails and the compare preview are disabled for dataless items (button shows "In the cloud").
+- Collecting an item inside a cloud root shows a caution in the confirm sheet: "This folder syncs. Moving it to the Trash removes it from your other devices and the cloud too." Dataless items can still be collected (moving does not download), with the same caution.
+- Phase checks: phase 2 (scanner, done) re-checked against the process policy; phase 3 (Quick Look); phase 4 (caution); phases 6-7 (skip cloud roots and dataless, tested with a fake dataless flag and a fixture `CloudStorage` folder).
 
 ## 5. Trash and safety rules
 

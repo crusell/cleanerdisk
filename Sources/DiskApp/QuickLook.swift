@@ -1,0 +1,48 @@
+import AppKit
+import DiskCore
+import QuickLookUI
+
+/// Quick Look through the shared panel. The app delegate takes control of the panel and hands it to this data source.
+final class QuickLook: NSObject, QLPreviewPanelDataSource {
+    static let shared = QuickLook()
+    private var urls: [URL] = []
+
+    func show(_ urls: [URL]) {
+        self.urls = urls
+        guard let panel = QLPreviewPanel.shared() else { return }
+        if panel.isVisible {
+            panel.reloadData()
+        } else {
+            panel.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { urls.count }
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! { urls[index] as NSURL }
+}
+
+/// Right-click menu for map slices.
+enum ItemMenu {
+    static func make(for ids: Set<NodeID>, model: MapModel) -> NSMenu {
+        let menu = NSMenu()
+        let cloud = !model.canQuickLook(ids)
+        menu.addItem(item(cloud ? "In the cloud" : "Quick Look", enabled: !cloud) { model.quickLook(ids) })
+        menu.addItem(item("Reveal in Finder") { model.reveal(ids) })
+        menu.addItem(item("Copy Path") { model.copyPath(ids) })
+        return menu
+    }
+
+    private static func item(_ title: String, enabled: Bool = true, run: @escaping () -> Void) -> NSMenuItem {
+        let action = Action(run)
+        let item = NSMenuItem(title: title, action: enabled ? #selector(Action.fire) : nil, keyEquivalent: "")
+        item.target = action
+        item.representedObject = action  // the item holds its target
+        return item
+    }
+
+    private final class Action: NSObject {
+        let run: () -> Void
+        init(_ run: @escaping () -> Void) { self.run = run }
+        @objc func fire() { run() }
+    }
+}
