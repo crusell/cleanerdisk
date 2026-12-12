@@ -69,3 +69,20 @@ import Testing
         }
     }
 }
+
+@Test func knownPlacesSkipTrashedNodes() {
+    let tree = Tree(rootName: "/Users/anna")
+    var top = DirBatch(parent: 0)
+    top.append(name: "Library", flags: .folder)
+    tree.append(top)
+    var library = DirBatch(parent: 1)
+    library.append(name: "Caches", flags: .folder)
+    tree.append(library)
+    var caches = DirBatch(parent: 2)
+    caches.append(name: "big", flags: [], allocated: 90_000_000)
+    tree.append(caches)
+    let context = HomeContext(home: "/Users/anna", uid: 501, tmpDir: "/private/var/folders/xy/T")
+    #expect(tree.knownPlaces(rootPath: "/Users/anna", context: context, minimumSize: 0).contains { $0.place.id == "caches" })
+    tree.setRemoved(2, true)
+    #expect(!tree.knownPlaces(rootPath: "/Users/anna", context: context, minimumSize: 0).contains { $0.place.id == "caches" })
+}

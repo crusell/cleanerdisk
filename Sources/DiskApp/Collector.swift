@@ -76,12 +76,13 @@ import Observation
 
     // MARK: Collecting
 
-    /// From the map or the list. Fails closed: an id the current snapshot does not show is refused.
-    func add(_ ids: some Sequence<NodeID>) async {
+    /// From the map or the list. Fails closed: an id the current snapshot does not show is refused. Known space's ids
+    /// come from the store, not the snapshot, so they skip that check; `Safety` still applies to every one.
+    func add(_ ids: some Sequence<NodeID>, fromKnownSpace: Bool = false) async {
         guard let map, !moving else { return }
         notice = nil
         for id in ids {
-            if map.flags(of: id) == nil { notice = Self.unknown; continue }
+            if !fromKnownSpace, map.flags(of: id) == nil { notice = Self.unknown; continue }
             await add(id, map: map)
         }
         map.refresh()
@@ -159,7 +160,7 @@ import Observation
         await map.store.setCollected(batch.map(\.id), false)
         await map.store.setRemoved(ids, true)
         map.selection.subtract(ids)
-        map.refresh()
+        await map.treeChanged()
         let bytes = result.moved.reduce(0) { $0 + $1.bytes }
         trashedBytes += bytes
         if !result.moved.isEmpty { undoStack.append(Batch(map: map.id, moved: result.moved)) }
@@ -179,7 +180,7 @@ import Observation
         if let map, map.id == batch.map {
             await map.store.setRemoved(result.restored.map(\.id), false)
             trashedBytes -= min(trashedBytes, result.restored.reduce(0) { $0 + $1.bytes })
-            map.refresh()
+            await map.treeChanged()
         }
         let n = result.restored.count
         banner = Banner(text: n == 1 ? "Put back 1 item." : "Put back \(n) items.", failed: display(result.failed),

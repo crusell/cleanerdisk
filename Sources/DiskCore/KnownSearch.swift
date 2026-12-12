@@ -39,7 +39,7 @@ extension Tree {
                 switch place.children {
                 case .none: break
                 case .folders:
-                    match.children = children(id).filter { flags($0).isFolder }.map(item)
+                    match.children = children(id).filter { flags($0).isFolder && !flags($0).contains(.removed) }.map(item)
                 case .largestFiles:
                     match.children = files(under: id).map(item)
                 case .filesOlderThanAYear:
@@ -68,7 +68,7 @@ extension Tree {
     private func files(under id: NodeID) -> [NodeID] {
         var result: [NodeID] = [], stack = [id]
         while let next = stack.popLast() {
-            for child in children(next) {
+            for child in children(next) where !flags(child).contains(.removed) {
                 if flags(child).isFolder { stack.append(child) } else if flags(child).kind == .file { result.append(child) }
             }
         }
@@ -86,7 +86,7 @@ extension Tree {
         var stack: [(NodeID, Pattern.States)] = first == 0 ? [] : [(start, first)]
         while let (folder, states) = stack.popLast() {
             if p.complete(states) { result.append(folder) }
-            for child in children(folder) {
+            for child in children(folder) where !flags(child).contains(.removed) {
                 var decoded: Substring?
                 let next = p.step(states) { i in
                     if !p.isGlob[i] { return offsets[i] == nameOffset(child) }

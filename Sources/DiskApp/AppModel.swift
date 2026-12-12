@@ -17,7 +17,7 @@ import Observation
     let collector = Collector()
 
     public init() {
-        KnownModel.addToCollector = { map, ids in Task { await map.collector?.add(ids) } }
+        KnownModel.addToCollector = { map, ids in Task { await map.collector?.add(ids, fromKnownSpace: true) } }
         refresh()
     }
 

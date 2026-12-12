@@ -149,10 +149,36 @@ import Observation
 
     /// After the tree changed below the scan: new totals and figures, then a new snapshot.
     func treeChanged() async {
+        await followReread()
         found = await store.info(0).allocated
         cloudBytes = await store.cloudBytes()
         figures = Self.figures(root: root, isVolume: isVolume)
         await load()
+    }
+
+    /// A re-read gives the folders below it new nodes: the focus moves to its folder's new node, or the nearest one
+    /// still there, and history and selection drop nodes that are gone.
+    private func followReread() async {
+        if await store.info(focus).flags.contains(.removed) {
+            var path = await store.path(focus)
+            var id = await store.id(forPath: path)
+            while id == nil, path.count > root.count {
+                path = (path as NSString).deletingLastPathComponent
+                id = await store.id(forPath: path)
+            }
+            focus = id ?? 0
+            hover.arc = nil
+        }
+        var live: [NodeID] = []
+        for id in backStack where await !store.info(id).flags.contains(.removed) { live.append(id) }
+        backStack = live
+        live = []
+        for id in forwardStack where await !store.info(id).flags.contains(.removed) { live.append(id) }
+        forwardStack = live
+        var kept: Set<NodeID> = []
+        for id in selection where await !store.info(id).flags.contains(.removed) { kept.insert(id) }
+        selection = kept
+        if known.loaded { await known.load() }
     }
 
     // MARK: Snapshots

@@ -112,6 +112,10 @@ public final class Tree {
     /// that undone). The node keeps its own sizes; layout and rows skip it while it is `removed`.
     public func setRemoved(_ id: NodeID, _ removed: Bool) {
         guard id != 0, flags(id).contains(.removed) != removed else { return }
+        // Undo after a re-read put a new reading in its place: the old node stays out, the next re-read brings it in.
+        if !removed, !children(parent(id)).contains(id) || ancestors(id).dropFirst().contains(where: { flags($0).contains(.removed) }) {
+            return
+        }
         if removed { insert(.removed, into: id) } else { clear(.removed, from: id) }
         let allocated = allocatedSizes[Int(id)], logical = logicalSizes[Int(id)], below = descendants(id) + 1
         var node = parent(id)
@@ -272,7 +276,9 @@ extension Tree {
     public func node(at components: some Sequence<some StringProtocol>) -> NodeID? {
         var id: NodeID = 0
         for component in components {
-            guard let child = children(id).first(where: { names.bytes(at: nameOffsets[Int($0)]).elementsEqual(component.utf8) })
+            guard let child = children(id).first(where: {
+                !flags($0).contains(.removed) && names.bytes(at: nameOffsets[Int($0)]).elementsEqual(component.utf8)
+            })
             else { return nil }
             id = child
         }
