@@ -61,7 +61,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
     @objc private func chooseFolder(_ sender: Any?) { model.chooseFolder() }
     @objc private func rescan(_ sender: Any?) { model.rescan() }
-    @objc private func stop(_ sender: Any?) { map?.stop() }
+    @objc private func stop(_ sender: Any?) {
+        map?.stop()
+        map?.dupes.stop()
+    }
     @objc private func showDisks(_ sender: Any?) { model.close() }
     @objc private func quickLook(_ sender: Any?) { map.map { $0.quickLook($0.selection) } }
     @objc private func reveal(_ sender: Any?) { map.map { $0.reveal($0.selection) } }
@@ -89,7 +92,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         case #selector(showPane(_:)):
             item.state = model.pane == Pane.allCases[item.tag] ? .on : .off
             return map != nil
-        case #selector(stop(_:)): return map?.scanning == true
+        case #selector(stop(_:)): return map?.scanning == true || map?.dupes.isSearching == true
         case #selector(quickLook(_:)): return map.map { $0.canQuickLook($0.selection) } ?? false
         case #selector(reveal(_:)), #selector(copyPath(_:)): return map?.selection.isEmpty == false
         case #selector(back(_:)): return map?.backStack.isEmpty == false

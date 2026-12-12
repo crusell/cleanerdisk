@@ -14,6 +14,7 @@ import Synchronization
 ///   --bench-scan <path> --first-snapshot  the app scans the folder; time from scan start to the first frame with slices
 ///   --bench-frames               200 zooms on the real view, a broad in-memory tree of about 4,000 slices
 ///   --bench-idle <seconds>       CPU and frames with a map open and nothing happening
+///   --bench-dupes [<folder>] [--min N] [--partial], --bench-photos <folder>   (BenchDupes.swift)
 ///   --bench-cloud-policy         whether the process-wide "never download from the cloud" policy is set (PLAN 4.7)
 ///   --bench-trash                1,000 files in a folder in the home folder to the Trash and back by Undo (PLAN 7)
 public enum Bench {
@@ -21,6 +22,7 @@ public enum Bench {
 
     /// Benchmarks that need no window run before the app starts.
     public static func runWithoutWindow() {
+        DupesBenchFlags.run(arguments)  // --bench-dupes, --bench-photos (BenchDupes.swift)
         if arguments.contains("--bench-cloud-policy") {
             finish(["bench": "cloud-policy", "applied": CloudPolicy.isApplied], ok: CloudPolicy.isApplied)
         }
