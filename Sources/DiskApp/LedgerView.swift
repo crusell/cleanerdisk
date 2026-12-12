@@ -109,6 +109,7 @@ struct LedgerView: View {
                 explanation(topic)
                 Text("\(bytes.formatted()) bytes").foregroundStyle(.secondary).monospacedDigit()
                 if topic == .part(.notRead) { notReadList }
+                if map.isVolume && (topic == .purgeable || topic == .part(.notRead) && !map.scanning) { SnapshotDates() }
             }
             .font(.callout)
             .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +131,7 @@ struct LedgerView: View {
     private func explanation(_ topic: Topic) -> Text {
         switch topic {
         case .purgeable:
-            Text("macOS keeps some things it can fetch or make again, such as files that are also in iCloud. It removes them by itself when space is needed, so this space counts as used until then.")
+            Text(LocalSnapshots.purgeableText)
         case .cloud:
             Text("Files that are in iCloud or another cloud service and not downloaded to this Mac. They take no space here, so they are not part of the bar. CleanerDisk never downloads them, so it cannot know what is inside folders that are only in the cloud.")
         case .part(.found):

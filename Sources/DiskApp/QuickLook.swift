@@ -1,5 +1,6 @@
 import AppKit
 import DiskCore
+import DiskExplain
 import QuickLookUI
 
 /// Quick Look through the shared panel. The app delegate takes control of the panel and hands it to this data source.
@@ -29,6 +30,12 @@ enum ItemMenu {
         menu.addItem(item(cloud ? "In the cloud" : "Quick Look", enabled: !cloud) { model.quickLook(ids) })
         menu.addItem(item("Reveal in Finder") { model.reveal(ids) })
         menu.addItem(item("Copy Path") { model.copyPath(ids) })
+        if ids.count == 1, let id = ids.first, let flags = model.flags(of: id), model.known.canExplain(id, flags: flags) {
+            menu.addItem(.separator())
+            menu.addItem(item(FolderExplainer.menuTitle) {
+                Task { model.known.explain(id, name: await model.store.name(id)) }
+            })
+        }
         return menu
     }
 

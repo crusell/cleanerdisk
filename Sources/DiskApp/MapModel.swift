@@ -14,6 +14,8 @@ import Observation
     public let title: String
     let isVolume: Bool
     let store: TreeStore
+    /// Known space and "What is this?" for this scan.
+    let known: KnownModel
     @ObservationIgnored private var scanner: DiskScanner?
     @ObservationIgnored private let displayPaths = DisplayPaths()
 
@@ -56,6 +58,7 @@ import Observation
         self.title = title
         self.isVolume = isVolume
         self.scanner = scanner
+        known = KnownModel(store: store, rootPath: KnownModel.rootPath(scanRoot: root))
         figures = Self.figures(root: root, isVolume: isVolume)
     }
 
@@ -115,6 +118,7 @@ import Observation
         scanning = false
         scanner = nil
         await load()
+        await known.load()
     }
 
     public func stop() { scanner?.stop() }

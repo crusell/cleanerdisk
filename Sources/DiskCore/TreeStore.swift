@@ -66,6 +66,11 @@ public actor TreeStore {
         tree.knownPlaces(rootPath: rootPath, context: context, now: now, minimumSize: minimumSize)
     }
 
+    /// Names of a folder's largest children, largest first, for "What is this?" (PLAN 4.8).
+    public func largestChildNames(_ id: NodeID, limit: Int = 30) -> [String] {
+        tree.children(id).sorted { tree.allocated($0) > tree.allocated($1) }.prefix(limit).map(tree.name)
+    }
+
     /// Whether a node may go to the collector (PLAN 5), with the facts the tree knows filled in.
     public func safety(_ id: NodeID, rootPath: String, context: HomeContext, volume: Safety.Volume = .init(),
                        isRunningApp: Bool = false) -> Safety.Verdict {

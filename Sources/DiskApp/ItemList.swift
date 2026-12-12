@@ -1,4 +1,5 @@
 import DiskCore
+import DiskExplain
 import SwiftUI
 
 extension ListRow: Identifiable {}
@@ -17,14 +18,14 @@ struct ItemList: View {
                     Text(row.name).lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(row.flags.contains(.dataless) ? .secondary : .primary)
                         .layoutPriority(1)
-                    ForEach(Badge.titles(row.flags), id: \.self) { badge in
+                    ForEach(Badge.titles(row.flags) + map.known.label(row.id), id: \.self) { badge in
                         Text(badge)
                             .font(.caption2)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(Color.secondary.opacity(0.15)))
                             .foregroundStyle(.secondary)
-                            .fixedSize()
+                            .lineLimit(1)  // the name keeps its width first
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -63,6 +64,11 @@ struct ItemList: View {
                     .disabled(!map.canQuickLook(ids))
                 Button("Reveal in Finder") { map.reveal(ids) }
                 Button("Copy Path") { map.copyPath(ids) }
+                if ids.count == 1, let id = ids.first, let row = map.snapshot?.rows.first(where: { $0.id == id }),
+                   map.known.canExplain(id, flags: row.flags) {
+                    Divider()
+                    Button(FolderExplainer.menuTitle) { map.known.explain(id, name: row.name) }
+                }
             }
         } primaryAction: { ids in
             if ids.count == 1, let id = ids.first { map.activate(id) } else { map.quickLook(ids) }

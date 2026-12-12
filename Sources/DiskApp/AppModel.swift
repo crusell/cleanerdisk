@@ -10,6 +10,8 @@ import Observation
     public internal(set) var map: MapModel?
     private(set) var error: String?
     var showList = true
+    /// Map, Known space or Duplicates; kept across scans.
+    public var pane: Pane = .map
 
     public init() { refresh() }
 

@@ -31,7 +31,7 @@ let package = Package(
         .executableTarget(name: "DiskFixture"),
         .testTarget(name: "DiskCoreTests", dependencies: ["DiskCore"]),
         .testTarget(name: "DiskScanTests", dependencies: ["DiskScan", "DiskCore"]),
-        .testTarget(name: "CleanerDiskTests", dependencies: ["DiskApp", "DiskCore"],
+        .testTarget(name: "CleanerDiskTests", dependencies: ["DiskApp", "DiskCore", "DiskExplain"],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "DiskExplainTests", dependencies: ["DiskExplain", "DiskCore"]),
     ]

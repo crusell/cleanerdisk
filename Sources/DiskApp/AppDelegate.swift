@@ -58,10 +58,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     @objc private func forward(_ sender: Any?) { map?.forward() }
     @objc private func up(_ sender: Any?) { map?.up() }
     @objc private func toggleList(_ sender: Any?) { model.showList.toggle() }
+    @objc private func showPane(_ sender: NSMenuItem) { model.pane = Pane.allCases[sender.tag] }
 
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(rescan(_:)), #selector(showDisks(_:)), #selector(toggleList(_:)): return map != nil
+        case #selector(showPane(_:)):
+            item.state = model.pane == Pane.allCases[item.tag] ? .on : .off
+            return map != nil
         case #selector(stop(_:)): return map?.scanning == true
         case #selector(quickLook(_:)): return map.map { $0.canQuickLook($0.selection) } ?? false
         case #selector(reveal(_:)), #selector(copyPath(_:)): return map?.selection.isEmpty == false
@@ -110,7 +114,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         // Standard edit actions go down the responder chain.
         main.addItem(menu("Edit", [item("Copy", #selector(NSText.copy(_:)), "c"),
                                    item("Select All", #selector(NSText.selectAll(_:)), "a")]))
-        main.addItem(menu("View", [item("Show or Hide List", #selector(toggleList(_:)), "s", [.command, .control], target: self)]))
+        let panes = Pane.allCases.enumerated().map { i, pane in
+            let paneItem = item(pane.rawValue, #selector(showPane(_:)), String(i + 1), target: self)
+            paneItem.tag = i
+            return paneItem
+        }
+        main.addItem(menu("View", panes + [.separator(),
+                                           item("Show or Hide List", #selector(toggleList(_:)), "s", [.command, .control], target: self)]))
         main.addItem(menu("Go", [
             item("Back", #selector(back(_:)), "[", target: self),
             item("Forward", #selector(forward(_:)), "]", target: self),
@@ -133,6 +143,30 @@ extension AppDelegate {
               let arc = snapshot.arcs(ring: ring).filter({ !$0.isSmallerItems }).max(by: { $0.size < $1.size }) else { return }
         let angle = (arc.start + arc.end) / 2, r = snapshot.geometry.midRadius(ring: ring)
         view.hover(at: CGPoint(x: view.bounds.midX + sin(angle) * r, y: view.bounds.midY - cos(angle) * r))
+    }
+}
+
+extension AppDelegate {
+    /// Puts the pointer on the ring 1 slice of the focus's child with this name.
+    public func hoverSlice(named name: String) {
+        guard let view = window.contentView?.firstSubview(of: SunburstView.self), let snapshot = view.snapshot,
+              let row = snapshot.rows.first(where: { $0.name == name }),
+              let arc = snapshot.arcs(ring: 1).first(where: { $0.id == row.id }) else { return }
+        let angle = (arc.start + arc.end) / 2, r = snapshot.geometry.midRadius(ring: 1)
+        view.hover(at: CGPoint(x: view.bounds.midX + sin(angle) * r, y: view.bounds.midY - cos(angle) * r))
+    }
+
+    /// Scrolls the first scroll view in the window, such as Known space's list, to its end.
+    public func scrollToEnd() {
+        guard let scroll = window.contentView?.firstSubview(of: NSScrollView.self), let document = scroll.documentView
+        else { return }
+        document.scroll(NSPoint(x: 0, y: document.isFlipped ? document.bounds.maxY : 0))
+    }
+
+    /// "What is this?" for the focus's child with this name.
+    public func explain(childNamed name: String) {
+        guard let map = model.map, let row = map.snapshot?.rows.first(where: { $0.name == name }) else { return }
+        map.known.explain(row.id, name: row.name)
     }
 }
 
