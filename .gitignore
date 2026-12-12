@@ -1,0 +1,9 @@
+.build/
+build/
+.swiftpm/
+*.xcuserstate
+.DS_Store
+.claude/
+primer.md
+*.key
+*.p12
