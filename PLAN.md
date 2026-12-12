@@ -287,6 +287,17 @@ For a folder that Known space does not recognise, the hover card and context men
 ### 4.9 Cores (QoS)
 Scanning runs at `.userInitiated` (performance cores, the user is waiting). Duplicate and similar-photo searches run at `.utility` so long searches use efficiency cores and keep the Mac quiet; the UI never blocks on them. Phases 6 and 7.
 
+### 4.10 Similar photos in the Photos library (user decision, 2026-12-12)
+Most photos live in Photos, so the Similar tab offers two sources: "Photos library" (default when access is granted) and "Folders".
+- Access only through PhotoKit (`PHPhotoLibrary`, `PHAsset`, `PHImageManager`). The files inside `*.photoslibrary` are never read, listed for hashing, or collected; the map still shows the library's size as one item.
+- Permission: `NSPhotoLibraryUsageDescription`; asked only when the user opens the Photos source, never at launch. Denied: the source says so and links to System Settings › Privacy › Photos.
+- Local only (4.7 applies): every request sets `isNetworkAccessAllowed = false`. With iCloud Photos and "Optimize Mac Storage" the originals are not on the Mac, but Photos keeps local previews: feature prints are made from a local preview of about 448 px (`PHImageRequestOptions` `.fastFormat`/`.opportunistic` off-network). An asset with no local image is skipped and counted ("12 photos are only in iCloud and were not compared").
+- Candidates: assets of type image, grouped by capture-time windows like the folder path; bursts (`burstIdentifier`) count as candidates together. Same Vision revision and thresholds as 4.4.
+- Removing: "Move to Recently Deleted" via `PHAssetChangeRequest.deleteAssets`; macOS shows its own confirmation; items stay in Photos' Recently Deleted for 30 days. With iCloud Photos on, the confirm sheet first says: "This also removes them from your other devices." No undo of our own; Photos' Recently Deleted is the way back. Favourites and photos in shared albums are never auto-picked for removal.
+- Keeper rule as 4.4 (favourite first, then most pixels, then oldest), stated in the UI.
+- Photos' own Duplicates album exists; ours adds look-alikes (bursts, edits, resized copies). The UI does not mention it.
+- Built with the Duplicates view (phase 6/7 UI). Tests use a protocol over PhotoKit with a fake library; one manual check on the real library.
+
 ## 5. Trash and safety rules
 
 All in `DiskCore.Safety` as pure functions over (path, flags, volume facts), unit tested with a table of cases. The UI cannot bypass them: `Trasher` takes only items that passed.
