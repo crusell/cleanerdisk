@@ -15,7 +15,7 @@ One job: show where the space went, and let the user free it safely.
 3. **Fast enough to not think about.** First slices on screen within 300 ms of starting a scan; a million files in about two seconds; every frame under 8.3 ms.
 4. **Small.** One window, three views, one dependency (Sparkle). No database, no helper, no background agent.
 5. **Start, use, quit (user rule).** A regular Dock app with one window. No menu bar item, no launch at login, no login item, no helper, no background agent, nothing left running. Closing the window quits the app (`applicationShouldTerminateAfterLastWindowClosed` = true). Scans, searches and FSEvents stop with the window. Sparkle checks only while the app is open (scheduled check at launch, no background download).
-5. **Honest sizes.** Allocated size on disk is the number shown and summed. Hard links count once. Clones, purgeable space, snapshots and files that live in iCloud are labelled as what they are.
+6. **Honest sizes.** Allocated size on disk is the number shown and summed. Hard links count once. Clones, purgeable space, snapshots and files that live in iCloud are labelled as what they are.
 
 ### In v0.1.0
 | Feature | Why it earns its place |
@@ -281,6 +281,12 @@ CleanerDisk must never cause a download from iCloud Drive, OneDrive, Dropbox, ow
 - Collecting an item inside a cloud root shows a caution in the confirm sheet: "This folder syncs. Moving it to the Trash removes it from your other devices and the cloud too." Dataless items can still be collected (moving does not download), with the same caution.
 - Phase checks: phase 2 (scanner, done) re-checked against the process policy; phase 3 (Quick Look); phase 4 (caution); phases 6-7 (skip cloud roots and dataless, tested with a fake dataless flag and a fixture `CloudStorage` folder).
 
+### 4.8 "What is this?" with Apple Intelligence (user decision, 2026-12-12)
+For a folder that Known space does not recognise, the hover card and context menu offer "What is this?". It uses the on-device Foundation Models framework (`SystemLanguageModel.default`, macOS 26): input is the folder's display path and the names of up to 30 of its largest children (names only, never contents), plus a fixed instruction: one or two plain sentences on what likely made the folder and whether it comes back if removed; say "Not sure" when unsure. The answer is labelled "Guess by Apple Intelligence, on this Mac" and never changes safety rules or badges. Hidden when `SystemLanguageModel.default.availability` is not `.available`. No network, no caching beyond the session. One small type, one test with a fake model. Built in phase 5.
+
+### 4.9 Cores (QoS)
+Scanning runs at `.userInitiated` (performance cores, the user is waiting). Duplicate and similar-photo searches run at `.utility` so long searches use efficiency cores and keep the Mac quiet; the UI never blocks on them. Phases 6 and 7.
+
 ## 5. Trash and safety rules
 
 All in `DiskCore.Safety` as pure functions over (path, flags, volume facts), unit tested with a table of cases. The UI cannot bypass them: `Trasher` takes only items that passed.
@@ -383,7 +389,7 @@ Each phase is sized for one agent, ends with `swift build`, `swift test` and its
 - By hand: trash and undo real folders; external disk; a disk without Trash.
 
 ### Phase 5: known space and the ledger explanations
-- Scope: `KnownPlaces` rules and view including the Claude group (4.6), badges in list and hover, device backup rows, snapshot list through `tmutil`, purgeable and snapshot popover texts, caution notes wired into the confirm sheet; the snapshot delete verify.
+- Scope: `KnownPlaces` rules and view including the Claude group (4.6) and "What is this?" (4.8), badges in list and hover, device backup rows, snapshot list through `tmutil`, purgeable and snapshot popover texts, caution notes wired into the confirm sheet; the snapshot delete verify.
 - Done when: rule tests pass against a fixture home folder; every sentence follows the text rules (text check); with no matching folders the view shows its empty state "Nothing known here. The map shows everything."
 
 ### Phase 6: exact duplicates
