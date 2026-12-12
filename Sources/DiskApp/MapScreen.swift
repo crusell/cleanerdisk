@@ -46,6 +46,7 @@ struct MapScreen: View {
                     CentreLabel(map: map).allowsHitTesting(false).frame(maxWidth: .infinity, maxHeight: .infinity)
                     HoverCard(map: map).allowsHitTesting(false)
                     ExplainCard(known: map.known)
+                    CollectorOverlay(collector: app.collector)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .known: KnownView(app: app, map: map)

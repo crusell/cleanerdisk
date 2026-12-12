@@ -25,7 +25,7 @@ let delegate = AppDelegate()
 NSApplication.shared.delegate = delegate
 
 /// A folder with a readable and an unreadable subfolder, and an empty folder.
-func makeFixtures() throws -> (notRead: String, empty: String) {
+func makeFixtures() throws -> (notRead: String, empty: String, collect: String) {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent("CleanerDiskShots")
     if FileManager.default.fileExists(atPath: base.path) {
         chmod(base.appendingPathComponent("Folders/Locked").path, 0o755)
@@ -42,7 +42,15 @@ func makeFixtures() throws -> (notRead: String, empty: String) {
     chmod(folders.appendingPathComponent("Locked").path, 0)
     let empty = base.appendingPathComponent("Empty folder")
     try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
-    return (folders.path, empty.path)
+    // For the collector: moved to the Trash and put back by Undo during the run.
+    let collect = base.appendingPathComponent("Collect")
+    for (name, mb) in [("Old renders/render 1.mov", 60), ("Old renders/render 2.mov", 35), ("Holiday.photoslibrary/db", 45),
+                       ("installer.dmg", 30), ("notes.txt", 1)] {
+        let file = collect.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: mb * 100_000).write(to: file)
+    }
+    return (folders.path, empty.path, collect.path)
 }
 
 func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
@@ -55,6 +63,8 @@ func run(_ tool: String, _ arguments: String...) {
     try? process.run()
     process.waitUntilExit()
 }
+
+func capture(_ name: String, window: NSWindow) async { await capture(name, window: window.windowNumber) }
 
 func capture(_ name: String, window: Int? = nil) async {
     await pause(0.6)
@@ -137,6 +147,22 @@ Task { @MainActor in
         await capture("empty-\(suffix)")
 
         await knownShots(suffix: suffix, empty: fixtures.empty)
+        // Collector (phase 4): empty, with items, the confirm sheet, and the banner after a move (then Undo).
+        model.scan(folder: fixtures.collect)
+        await model.map?.settled()
+        await capture("collector-empty-\(suffix)")
+        await model.collect(childrenNamed: ["Old renders", "Holiday.photoslibrary", "installer.dmg"])
+        model.setCollector(expanded: true, confirming: false)
+        await capture("collector-items-\(suffix)")
+        model.setCollector(expanded: false, confirming: true)
+        await pause(0.8)
+        if let sheet = delegate.window.attachedSheet { await capture("collector-confirm-\(suffix)", window: sheet) }
+        model.setCollector(expanded: false, confirming: false)
+        await pause(0.5)
+        await model.moveCollectedToTrash()
+        await capture("collector-banner-\(suffix)")
+        await model.undoMoveToTrash()
+        await capture("collector-undone-\(suffix)")
     }
     chmod(URL(fileURLWithPath: fixtures.notRead).appendingPathComponent("Locked").path, 0o755)
     exit(0)

@@ -109,7 +109,8 @@ extension Tree {
         let starts = layout.rings.reduce(into: [0]) { $0.append($0.last! + $1.count) }
 
         // A full sort of the focus's children; fine for folders up to tens of thousands of entries.
-        let children = self.children(focus).map { (size: allocated($0), id: $0) }.sorted(by: largestFirst)
+        let children = self.children(focus).filter { !flags($0).contains(.removed) }
+            .map { (size: allocated($0), id: $0) }.sorted(by: largestFirst)
         let rows = children.prefix(rowLimit).map {
             ListRow(id: $0.id, name: name($0.id), allocated: $0.size, logical: logical($0.id), items: descendants($0.id), flags: flags($0.id))
         }
@@ -146,7 +147,7 @@ private struct Layout {
         wide.removeAll(keepingCapacity: true)
         for child in tree.children(folder) {
             let size = tree.allocated(child)
-            if size > 0, Double(size) >= threshold { wide.append((size, child)) }
+            if size > 0, Double(size) >= threshold, !tree.flags(child).contains(.removed) { wide.append((size, child)) }
         }
         wide.sort(by: tree.largestFirst)
 

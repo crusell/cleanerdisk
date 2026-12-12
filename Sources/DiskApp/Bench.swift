@@ -15,6 +15,7 @@ import Synchronization
 ///   --bench-frames               200 zooms on the real view, a broad in-memory tree of about 4,000 slices
 ///   --bench-idle <seconds>       CPU and frames with a map open and nothing happening
 ///   --bench-cloud-policy         whether the process-wide "never download from the cloud" policy is set (PLAN 4.7)
+///   --bench-trash                1,000 files in a folder in the home folder to the Trash and back by Undo (PLAN 7)
 public enum Bench {
     private static let arguments = CommandLine.arguments
 
@@ -27,6 +28,10 @@ public enum Bench {
             snapshot(nodes: argument(after: "--nodes").flatMap(Int.init) ?? 10_000_000)
         }
         if arguments.contains("--bench-hit") { hit() }
+        if arguments.contains("--bench-trash") {
+            Task { await trash() }
+            dispatchMain()
+        }
         if let path = argument(after: "--bench-scan"), !arguments.contains("--first-snapshot") {
             let options = DiskScanner.Options(workers: argument(after: "--workers").flatMap(Int.init) ?? DiskScanner.internalWorkers,
                                           forceReaddir: arguments.contains("--readdir"))
@@ -350,5 +355,39 @@ extension Bench {
         let drawn = SunburstView.framesDrawn - frames
         finish(["bench": "idle", "seconds": seconds, "cpu_percent": cpuPercent, "frames": drawn],
                ok: cpuPercent < 0.1 && drawn == 0)
+    }
+
+    // MARK: Trash
+
+    /// All 1,000 must come back. Cleans up without erasing anything: the fixture folder ends in the temporary folder,
+    /// which macOS clears by itself.
+    private static func trash() async {
+        let files = FileManager.default
+        let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".cleanerdisk-bench-trash-\(getpid())")
+        try! files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let context = HomeContext.current()
+        var items: [Trasher.Item] = []
+        for i in 0..<1000 {
+            let path = folder.appendingPathComponent("file \(i).txt").path
+            try! Data("\(i)".utf8).write(to: URL(fileURLWithPath: path))
+            let identity = Trasher.identity(path)!
+            if let item = Trasher.Item(id: NodeID(i), path: path, bytes: 4096, device: identity.device,
+                                       inode: identity.inode, verdict: Safety.check(path, context: context)) {
+                items.append(item)
+            }
+        }
+        let start = ContinuousClock.now
+        let out = await Trasher.move(items)
+        let toTrash = ms(since: start)
+        let back = await Trasher.putBack(out.moved)
+        let total = ms(since: start)
+        let present = (0..<1000).filter {
+            (try? String(contentsOf: folder.appendingPathComponent("file \($0).txt"), encoding: .utf8)) == "\($0)"
+        }.count
+        try? files.moveItem(at: folder, to: files.temporaryDirectory.appendingPathComponent(folder.lastPathComponent))
+        finish(["bench": "trash", "files": 1000, "moved": out.moved.count, "restored": back.restored.count,
+                "present": present, "failed": out.failed.count + back.failed.count, "to_trash_ms": toTrash,
+                "total_ms": total],
+               ok: out.moved.count == 1000 && back.restored.count == 1000 && present == 1000)
     }
 }

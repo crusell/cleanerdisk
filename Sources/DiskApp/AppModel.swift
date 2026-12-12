@@ -7,13 +7,19 @@ import Observation
     private(set) var volumes: [Volume] = []
     private(set) var fullDiskAccess = false
     /// Set directly only by the benches, to show a tree built in memory.
-    public internal(set) var map: MapModel?
+    public internal(set) var map: MapModel? {
+        didSet { collector.attach(map) }
+    }
     private(set) var error: String?
     var showList = true
     /// Map, Known space or Duplicates; kept across scans.
     public var pane: Pane = .map
+    let collector = Collector()
 
-    public init() { refresh() }
+    public init() {
+        KnownModel.addToCollector = { map, ids in Task { await map.collector?.add(ids) } }
+        refresh()
+    }
 
     func refresh() {
         volumes = Volumes.list()

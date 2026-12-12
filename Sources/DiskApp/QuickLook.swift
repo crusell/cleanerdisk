@@ -36,6 +36,8 @@ enum ItemMenu {
                 Task { model.known.explain(id, name: await model.store.name(id)) }
             })
         }
+        menu.addItem(.separator())
+        menu.addItem(item("Add to Collector") { Task { await model.collector?.add(ids) } })
         return menu
     }
 

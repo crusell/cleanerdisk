@@ -27,6 +27,8 @@ import Observation
     private(set) var backStack: [NodeID] = []
     private(set) var forwardStack: [NodeID] = []
     var selection: Set<NodeID> = []
+    /// Set by the collector when it takes this map.
+    @ObservationIgnored weak var collector: Collector?
 
     private(set) var scanning = false
     private(set) var stopped = false

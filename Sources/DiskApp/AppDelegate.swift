@@ -76,6 +76,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     @objc private func showGuide(_ sender: Any?) { Onboarding.shared.showGuide() }
     @objc private func openWebsite(_ sender: Any?) { NSWorkspace.shared.open(About.website) }
     @objc private func showPane(_ sender: NSMenuItem) { model.pane = Pane.allCases[sender.tag] }
+    @objc private func collect(_ sender: Any?) {
+        guard let selection = map?.selection else { return }
+        Task { await model.collector.add(selection) }
+    }
+    @objc private func moveToTrash(_ sender: Any?) { model.collector.confirming = true }
+    @objc private func undoTrash(_ sender: Any?) { Task { await model.collector.undo() } }
 
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
@@ -89,6 +95,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         case #selector(back(_:)): return map?.backStack.isEmpty == false
         case #selector(forward(_:)): return map?.forwardStack.isEmpty == false
         case #selector(up(_:)): return map?.canGoUp == true
+        case #selector(collect(_:)): return map?.selection.isEmpty == false
+        case #selector(moveToTrash(_:)): return !model.collector.items.isEmpty && !model.collector.moving
+        case #selector(undoTrash(_:)): return model.collector.canUndo
         default: return true
         }
     }
@@ -110,6 +119,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             return item
         }
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+        let backspace = String(Character(UnicodeScalar(NSBackspaceCharacter)!))
         let main = NSMenu()
         main.addItem(menu("CleanerDisk", [
             item("About CleanerDisk", #selector(showAbout(_:)), target: self),
@@ -131,10 +141,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             item("Reveal in Finder", #selector(reveal(_:)), "r", [.command, .shift], target: self),
             item("Copy Path", #selector(copyPath(_:)), "c", [.command, .option], target: self),
             .separator(),
+            item("Add to Collector", #selector(collect(_:)), backspace, target: self),
+            item("Move to Trash…", #selector(moveToTrash(_:)), backspace, [.command, .shift], target: self),
+            .separator(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ]))
         // Standard edit actions go down the responder chain.
-        main.addItem(menu("Edit", [item("Copy", #selector(NSText.copy(_:)), "c"),
+        main.addItem(menu("Edit", [item("Undo Move to Trash", #selector(undoTrash(_:)), "z", target: self),
+                                   .separator(),
+                                   item("Copy", #selector(NSText.copy(_:)), "c"),
                                    item("Select All", #selector(NSText.selectAll(_:)), "a")]))
         let panes = Pane.allCases.enumerated().map { i, pane in
             let paneItem = item(pane.rawValue, #selector(showPane(_:)), String(i + 1), target: self)
