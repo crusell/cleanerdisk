@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>org.cleanerdisk.CleanerDisk</string>
+    <key>CFBundleName</key><string>CleanerDisk</string>
+    <key>CFBundleExecutable</key><string>CleanerDisk</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>NSHumanReadableCopyright</key><string>MIT licence</string>
+    <key>NSDesktopFolderUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>NSFileProviderDomainUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
+    <key>SUFeedURL</key><string>https://github.com/crusell/cleanerdisk/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string></string>
+    <key>SUEnableAutomaticChecks</key><false/>
+</dict>
+</plist>

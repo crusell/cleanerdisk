@@ -1,0 +1,182 @@
+/// A node's index in the tree. The root is 0.
+public typealias NodeID = UInt32
+
+public enum NodeKind: UInt16, Sendable {
+    case file, folder, symlink, other
+}
+
+/// What is known about a node beyond its sizes. The low two bits are its kind.
+public struct NodeFlags: OptionSet, Hashable, Sendable {
+    public let rawValue: UInt16
+    public init(rawValue: UInt16) { self.rawValue = rawValue }
+
+    public static let folder = NodeFlags(rawValue: NodeKind.folder.rawValue)
+    public static let symlink = NodeFlags(rawValue: NodeKind.symlink.rawValue)
+    public static let package = NodeFlags(rawValue: 1 << 2)
+    public static let hardLinkExtra = NodeFlags(rawValue: 1 << 3)
+    public static let mayShareBlocks = NodeFlags(rawValue: 1 << 4)
+    public static let dataless = NodeFlags(rawValue: 1 << 5)
+    public static let notRead = NodeFlags(rawValue: 1 << 6)
+    public static let mountPoint = NodeFlags(rawValue: 1 << 7)
+    public static let restricted = NodeFlags(rawValue: 1 << 8)
+    public static let hidden = NodeFlags(rawValue: 1 << 9)
+    public static let collected = NodeFlags(rawValue: 1 << 10)
+    public static let removed = NodeFlags(rawValue: 1 << 11)
+
+    public init(kind: NodeKind) { rawValue = kind.rawValue }
+
+    public var kind: NodeKind { NodeKind(rawValue: rawValue & 3)! }
+    public var isFolder: Bool { kind == .folder }
+}
+
+/// One folder's children as the scanner read them, ready to be appended in one piece.
+public struct DirBatch: Sendable {
+    public struct Entry: Sendable {
+        public var nameStart: UInt32
+        public var nameLength: UInt8
+        public var flags: NodeFlags
+        public var allocated: UInt64
+        public var logical: UInt64
+        /// Seconds since 2001.
+        public var modified: UInt32
+    }
+
+    public var parent: NodeID
+    public private(set) var entries: [Entry] = []
+    /// All names, one after the other.
+    public private(set) var names: [UInt8] = []
+
+    public init(parent: NodeID) { self.parent = parent }
+
+    public mutating func append(name: some Collection<UInt8>, flags: NodeFlags, allocated: UInt64 = 0,
+                                logical: UInt64 = 0, modified: UInt32 = 0) {
+        precondition(name.count <= 255, "names are at most 255 bytes")
+        entries.append(Entry(nameStart: UInt32(names.count), nameLength: UInt8(name.count), flags: flags,
+                             allocated: allocated, logical: logical, modified: modified))
+        names.append(contentsOf: name)
+    }
+
+    public mutating func append(name: String, flags: NodeFlags, allocated: UInt64 = 0, logical: UInt64 = 0,
+                                modified: UInt32 = 0) {
+        append(name: name.utf8, flags: flags, allocated: allocated, logical: logical, modified: modified)
+    }
+}
+
+/// The scanned tree, stored by column (PLAN 3.2). Folder sizes are the sums of everything below them.
+/// Not thread safe: `TreeStore` owns it once a scan starts.
+public final class Tree {
+    public static let none = NodeID.max
+
+    private let parents = Column<UInt32>()
+    private let nameOffsets = Column<UInt32>()
+    private let allocatedSizes = Column<UInt64>()
+    private let logicalSizes = Column<UInt64>()
+    /// Folder: slot in the directory table. File: modification time.
+    private let aux = Column<UInt32>()
+    private let flagBits = Column<UInt16>()
+    // The directory table, one slot per folder.
+    private let firstChildren = Column<UInt32>()
+    private let childCounts = Column<UInt32>()
+    private let descendantCounts = Column<UInt32>()
+    private let names = Names()
+    /// Kept apart from the other names: a path can be longer than 255 bytes.
+    private let rootName: String
+
+    /// The root's name is shown as is: a path such as "/Users/anna" or a volume's name.
+    public init(rootName: String) {
+        self.rootName = rootName
+        var batch = DirBatch(parent: Self.none)
+        batch.append(name: "", flags: .folder)
+        batch.names.withUnsafeBufferPointer { add(batch.entries[0], names: $0, parent: Self.none) }
+    }
+
+    public var count: Int { parents.count }
+
+    public func parent(_ id: NodeID) -> NodeID { parents[Int(id)] }
+    public func flags(_ id: NodeID) -> NodeFlags { NodeFlags(rawValue: flagBits[Int(id)]) }
+    public func allocated(_ id: NodeID) -> UInt64 { allocatedSizes[Int(id)] }
+    public func logical(_ id: NodeID) -> UInt64 { logicalSizes[Int(id)] }
+    public func name(_ id: NodeID) -> String { id == 0 ? rootName : names.string(at: nameOffsets[Int(id)]) }
+
+    /// Same as `name` when the bytes are the same: interned names share one offset.
+    func nameOffset(_ id: NodeID) -> UInt32 { nameOffsets[Int(id)] }
+
+    /// The folder's children, one contiguous run. Empty for files and for folders not read yet.
+    public func children(_ id: NodeID) -> Range<NodeID> {
+        guard flags(id).isFolder else { return 0..<0 }
+        let slot = Int(aux[Int(id)])
+        let first = firstChildren[slot]
+        return first..<(first + childCounts[slot])
+    }
+
+    /// Everything below a folder, at any depth.
+    public func descendants(_ id: NodeID) -> UInt32 {
+        flags(id).isFolder ? descendantCounts[Int(aux[Int(id)])] : 0
+    }
+
+    /// The node, its parent and so on up to the root.
+    public func ancestors(_ id: NodeID) -> some Sequence<NodeID> {
+        sequence(first: id) { [self] in parent($0) == Self.none ? nil : parent($0) }
+    }
+
+    /// Path from the root's name, joined with "/".
+    public func path(_ id: NodeID) -> String {
+        let parts = ancestors(id).map(name).reversed()
+        let root = parts.first!
+        let rest = parts.dropFirst().joined(separator: "/")
+        return rest.isEmpty ? root : root.hasSuffix("/") ? root + rest : root + "/" + rest
+    }
+
+    /// Largest first, ties by id: the order of the list and of the slices.
+    func largestFirst(_ a: (size: UInt64, id: NodeID), _ b: (size: UInt64, id: NodeID)) -> Bool {
+        a.size != b.size ? a.size > b.size : a.id < b.id
+    }
+
+    /// Adds a folder's children and their sizes to it and to every folder above it. A folder gets its children once.
+    @discardableResult
+    public func append(_ batch: DirBatch) -> Range<NodeID> {
+        let parent = batch.parent
+        precondition(flags(parent).isFolder, "children go into a folder")
+        let slot = Int(aux[Int(parent)])
+        precondition(childCounts[slot] == 0, "a folder gets its children once")
+        precondition(count + batch.entries.count < Int(Self.none), "tree is full")
+        let first = NodeID(count)
+        var allocated: UInt64 = 0, logical: UInt64 = 0
+        batch.names.withUnsafeBufferPointer { names in
+            for entry in batch.entries {
+                add(entry, names: names, parent: parent)
+                allocated += entry.allocated
+                logical += entry.logical
+            }
+        }
+        let below = UInt32(batch.entries.count)
+        firstChildren[slot] = first
+        childCounts[slot] = below
+        var node = parent
+        while node != Self.none {
+            let i = Int(node)
+            allocatedSizes[i] += allocated
+            logicalSizes[i] += logical
+            descendantCounts[Int(aux[i])] += below
+            node = parents[i]
+        }
+        return first..<NodeID(count)
+    }
+
+    private func add(_ entry: DirBatch.Entry, names: UnsafeBufferPointer<UInt8>, parent: NodeID) {
+        let name = UnsafeBufferPointer(rebasing: names[Int(entry.nameStart)..<Int(entry.nameStart) + Int(entry.nameLength)])
+        parents.append(parent)
+        nameOffsets.append(self.names.intern(name))
+        allocatedSizes.append(entry.allocated)
+        logicalSizes.append(entry.logical)
+        flagBits.append(entry.flags.rawValue)
+        if entry.flags.isFolder {
+            aux.append(UInt32(firstChildren.count))
+            firstChildren.append(0)
+            childCounts.append(0)
+            descendantCounts.append(0)
+        } else {
+            aux.append(entry.modified)
+        }
+    }
+}
