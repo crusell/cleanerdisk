@@ -23,6 +23,13 @@ struct RootView: View {
 struct MapScreen: View {
     @Bindable var app: AppModel
     @Bindable var map: MapModel
+    @State private var listShown: Bool
+
+    init(app: AppModel, map: MapModel) {
+        self.app = app
+        self.map = map
+        _listShown = State(initialValue: app.showList && app.pane == .map)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,17 +39,27 @@ struct MapScreen: View {
                 .padding(.bottom, 10)
             if map.scanning { ScanProgress(map: map).padding(.horizontal, 20).padding(.bottom, 6) }
             if map.droppedChanges { ChangesBanner(app: app).padding(.horizontal, 20).padding(.bottom, 6) }
-            ZStack {
-                SunburstMap(model: map, snapshot: map.snapshot, selection: map.selection)
-                CentreLabel(map: map).allowsHitTesting(false)
-                HoverCard(map: map).allowsHitTesting(false)
+            switch app.pane {
+            case .map:
+                ZStack(alignment: .bottomLeading) {
+                    SunburstMap(model: map, snapshot: map.snapshot, selection: map.selection)
+                    CentreLabel(map: map).allowsHitTesting(false).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    HoverCard(map: map).allowsHitTesting(false)
+                    ExplainCard(known: map.known)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .known: KnownView(app: app, map: map)
+            case .duplicates: DuplicatesView(map: map)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .inspector(isPresented: $app.showList) {
+        .inspector(isPresented: $listShown) {
             ItemList(map: map)
                 .inspectorColumnWidth(min: 280, ideal: 380, max: 640)
         }
+        // The list belongs to the map. A computed binding here leaves the inspector closed, so it is kept in step.
+        .onChange(of: app.pane) { listShown = app.showList && app.pane == .map }
+        .onChange(of: app.showList) { listShown = app.showList && app.pane == .map }
+        .onChange(of: listShown) { if app.pane == .map { app.showList = listShown } }
         .toolbar(removing: .title)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
@@ -54,6 +71,13 @@ struct MapScreen: View {
                     .disabled(map.forwardStack.isEmpty)
             }
             ToolbarItem(placement: .principal) { Breadcrumb(map: map) }
+            ToolbarItem(placement: .primaryAction) {
+                Picker("View", selection: $app.pane) {
+                    ForEach(Pane.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .help("Map, Known space or Duplicates (⌘1, ⌘2, ⌘3)")
+            }
             ToolbarItemGroup(placement: .primaryAction) {
                 if map.scanning {
                     Button { map.stop() } label: { Label("Stop", systemImage: "stop.fill") }.help("Stop the scan")
@@ -151,10 +175,11 @@ private struct HoverCard: View {
                             .font(.headline).lineLimit(1)
                         Text("\(Format.bytes(arc.size)), \(Format.percent(arc.size, of: snapshot.focusSize)) of \(snapshot.breadcrumb.last.map(map.displayName) ?? "")")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        let badges = Badge.titles(arc.flags)
+                        let badges = Badge.titles(arc.flags) + map.known.label(arc.id)
                         if !badges.isEmpty {
                             Text(badges.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                         }
+                        if !arc.isSmallerItems { HoverExplain(known: map.known, arc: arc) }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -165,6 +190,23 @@ private struct HoverCard: View {
                 .position(x: min(max(point.x + 130, 150), proxy.size.width - 150),
                           y: min(max(point.y + 44, 34), proxy.size.height - 34))
             }
+        }
+    }
+}
+
+/// "What is this?" in the hover card: the answer once asked, otherwise where to ask (PLAN 4.8).
+private struct HoverExplain: View {
+    let known: KnownModel
+    let arc: Arc
+
+    var body: some View {
+        if let answer = known.answer(for: arc.id) {
+            VStack(alignment: .leading, spacing: 2) { ExplainAnswer(answer: answer) }
+                .font(.caption)
+                .frame(width: 240, alignment: .leading)
+                .padding(.top, 4)
+        } else if known.canExplain(arc.id, flags: arc.flags) {
+            Text("Right-click for What is this?").font(.caption).foregroundStyle(.tertiary)
         }
     }
 }

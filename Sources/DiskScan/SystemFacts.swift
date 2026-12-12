@@ -6,10 +6,13 @@ extension HomeContext {
     /// The running user's context. `CFFIXED_USER_HOME` overrides the home folder, as it does for Foundation.
     public static func current(appPath: String? = Bundle.main.bundlePath.hasSuffix(".app") ? Bundle.main.bundlePath : nil)
         -> HomeContext {
-        // realpath keeps "/private"; URL.resolvingSymlinksInPath strips it.
-        let tmp = realpath(NSTemporaryDirectory(), nil).map { defer { free($0) }; return String(cString: $0) }
-            ?? NSTemporaryDirectory()
-        return HomeContext(home: FileManager.default.homeDirectoryForCurrentUser.path, uid: getuid(), tmpDir: tmp,
+        // realpath keeps "/private"; URL.resolvingSymlinksInPath strips it, and Foundation gives a
+        // `CFFIXED_USER_HOME` in /private/tmp as /tmp. `$TMPDIR` is what Claude sessions use, when it is set.
+        func resolved(_ path: String) -> String {
+            realpath(path, nil).map { defer { free($0) }; return String(cString: $0) } ?? path
+        }
+        let tmp = resolved(ProcessInfo.processInfo.environment["TMPDIR"] ?? NSTemporaryDirectory())
+        return HomeContext(home: resolved(FileManager.default.homeDirectoryForCurrentUser.path), uid: getuid(), tmpDir: tmp,
                            appPath: appPath, claudeRunning: ClaudeProcesses.anyRunning())
     }
 }

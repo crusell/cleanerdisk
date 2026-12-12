@@ -135,6 +135,8 @@ Task { @MainActor in
         model.scan(folder: fixtures.empty)
         await model.map?.settled()
         await capture("empty-\(suffix)")
+
+        await knownShots(suffix: suffix, empty: fixtures.empty)
     }
     chmod(URL(fileURLWithPath: fixtures.notRead).appendingPathComponent("Locked").path, 0o755)
     exit(0)
