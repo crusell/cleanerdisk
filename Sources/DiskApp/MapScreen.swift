@@ -39,18 +39,23 @@ struct MapScreen: View {
                 .padding(.bottom, 10)
             if map.scanning { ScanProgress(map: map).padding(.horizontal, 20).padding(.bottom, 6) }
             if map.droppedChanges { ChangesBanner(app: app).padding(.horizontal, 20).padding(.bottom, 6) }
-            switch app.pane {
-            case .map:
-                ZStack(alignment: .bottomLeading) {
-                    SunburstMap(model: map, snapshot: map.snapshot, selection: map.selection)
-                    CentreLabel(map: map).allowsHitTesting(false).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    HoverCard(map: map).allowsHitTesting(false)
-                    ExplainCard(known: map.known)
-                    CollectorOverlay(collector: app.collector)
+            ZStack {
+                switch app.pane {
+                case .map:
+                    ZStack(alignment: .topLeading) {
+                        SunburstMap(model: map, snapshot: map.snapshot, selection: map.selection)
+                        CentreLabel(map: map).allowsHitTesting(false).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        HoverCard(map: map).allowsHitTesting(false)
+                        // Top left, so it never meets the collector or its banner at the bottom.
+                        ExplainCard(known: map.known)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Room below the last row for the collector, which floats over every pane.
+                case .known: KnownView(app: app, map: map).contentMargins(.bottom, 72, for: .scrollContent)
+                case .duplicates: DuplicatesView(map: map).contentMargins(.bottom, 72, for: .scrollContent)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .known: KnownView(app: app, map: map)
-            case .duplicates: DuplicatesView(map: map)
+                // The Known space and Duplicates buttons add to it too, so it shows in every pane, centred.
+                CollectorOverlay(collector: app.collector).frame(maxWidth: .infinity)
             }
         }
         .inspector(isPresented: $listShown) {
@@ -58,6 +63,7 @@ struct MapScreen: View {
                 .inspectorColumnWidth(min: 280, ideal: 380, max: 640)
         }
         // The list belongs to the map. A computed binding here leaves the inspector closed, so it is kept in step.
+        .onAppear { listShown = app.showList && app.pane == .map }  // the pane may change before the first draw
         .onChange(of: app.pane) { listShown = app.showList && app.pane == .map }
         .onChange(of: app.showList) { listShown = app.showList && app.pane == .map }
         .onChange(of: listShown) { if app.pane == .map { app.showList = listShown } }
