@@ -6,9 +6,14 @@ Thresholds for the Match control (PLAN 4.4, step 5), measured on the fixture set
 
 | Match | Largest distance that counts as similar |
 |---|---|
-| Stricter | 0.25 |
-| Balanced | 0.36 |
-| Looser | 0.45 |
+| Stricter | 0.18 |
+| Balanced | 0.25 |
+| Looser | 0.36 |
+
+Changed in 0.1.1. The first real Photos library (0.1.0, at 0.25 / 0.36 / 0.45) gave 8,466 groups at Balanced, many of
+them different shots of one scene (a couple posing, a child, a dog), up to 35 photos a group. The fixture figures
+below were measured at the old steps: 0.36 is exact on the drawn set and is now Looser; Balanced leaves out some
+5 % crops. Real figures still need a by-hand set.
 
 Distance is Euclidean between the 8-bit prints (see below).
 

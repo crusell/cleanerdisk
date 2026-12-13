@@ -101,10 +101,17 @@ struct SimilarTab: View {
             case .done, .stopped: DupesMessage(symbol: "checkmark.circle", text: "No similar photos found here.")
             }
         } else {
-            List(similar.groups) { group in
-                SimilarGroupRow(dupes: dupes, group: group) { similar.comparing = .init(group: group.id, member: $0) }
+            // One vertical scroll; each group wraps its photos into rows instead of scrolling sideways, which a mouse
+            // wheel cannot do and which caught the list's own scrolling.
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(similar.groups) { group in
+                        SimilarGroupRow(dupes: dupes, group: group) { similar.comparing = .init(group: group.id, member: $0) }
+                            .padding(.horizontal, 16)
+                        Divider().padding(.leading, 16)
+                    }
+                }
             }
-            .listStyle(.inset)
         }
     }
 }
@@ -125,18 +132,16 @@ private struct SimilarGroupRow: View {
                 Spacer()
                 if !library { Text("frees \(Format.bytes(group.frees))").monospacedDigit() }
             }
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(group.members.enumerated()), id: \.element.id) { index, member in
-                        Button { compare(index) } label: {
-                            PhotoTile(similar: similar, member: member, isKeeper: index == group.keeper)
-                        }
-                        .buttonStyle(.plain)
-                        .help(index == group.keeper ? group.keeperReason : "Compare with the kept photo")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 124, maximum: 124), spacing: 10, alignment: .top)],
+                      alignment: .leading, spacing: 10) {
+                ForEach(Array(group.members.enumerated()), id: \.element.id) { index, member in
+                    Button { compare(index) } label: {
+                        PhotoTile(similar: similar, member: member, isKeeper: index == group.keeper)
                     }
+                    .buttonStyle(.plain)
+                    .help(index == group.keeper ? group.keeperReason : "Compare with the kept photo")
                 }
             }
-            .scrollIndicators(.never)
             HStack {
                 if library {
                     Button("Move the others to Recently Deleted…") { confirmDelete = true }
@@ -148,7 +153,7 @@ private struct SimilarGroupRow: View {
             }
             .controlSize(.small)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 12)
         .alert("Move \(group.others.count) photos to Recently Deleted?", isPresented: $confirmDelete) {
             Button("Continue") { Task { await similar.moveToRecentlyDeleted(group) } }
             Button("Cancel", role: .cancel) {}

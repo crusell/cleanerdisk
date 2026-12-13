@@ -22,12 +22,13 @@ struct PhotosTests {
         #expect(SimilarPhotos.threshold(.balanced) < SimilarPhotos.threshold(.looser))
     }
 
-    @Test func fixtureGroupsAtBalancedEqualTheExpectedFile() async throws {
+    @Test func fixtureGroupsAtLooserEqualTheExpectedFile() async throws {
         let files = SimilarPhotos.files(in: Self.fixture)
         #expect(files.count == 58) // 8 scenes × 6, 4 second shots, 6 unrelated
         let photos = try await SimilarPhotos.analyse(files)
         #expect(photos.count == files.count)
-        let groups = SimilarPhotos.group(photos, match: .balanced)
+        // Looser covers the fixture's 5 % crop; Balanced leaves some crops out, on purpose (docs/similar-photos.md).
+        let groups = SimilarPhotos.group(photos, match: .looser)
         let comparison = try PhotoBench.compare(groups, folder: Self.fixture)
         #expect(comparison.missing == 0)
         #expect(comparison.extra == 0)
@@ -79,7 +80,7 @@ struct PhotosTests {
     }
 
     @Test func chainsAreSplitAtTheKeeper() {
-        // A is 0.3 from B, B is 0.3 from C, A is 0.6 from C. Balanced (0.4) links all three, but C is too far from A.
+        // A is 0.3 from B, B is 0.3 from C, A is 0.6 from C. Looser (0.36) links all three, but C is too far from A.
         func photo(_ name: String, step: Int8, pixels: Int) -> Photo {
             var values = [Int8](repeating: 0, count: 768)
             values[0] = step * 30
@@ -87,10 +88,12 @@ struct PhotosTests {
                          hash: 0, print: QuantisedPrint(values: values, scale: 0.01))
         }
         let groups = SimilarPhotos.group([photo("c", step: 2, pixels: 10), photo("a", step: 0, pixels: 30), photo("b", step: 1, pixels: 20)],
-                                         match: .balanced)
+                                         match: .looser)
         #expect(groups.count == 1)
         #expect(groups[0].photos.map(\.path) == ["/x/a.jpg", "/x/b.jpg"])
         #expect(groups[0].keeperReason == .mostPixels)
+        // 0.3 apart is another shot of the scene in real photos: not similar at Balanced.
+        #expect(SimilarPhotos.group([photo("a", step: 0, pixels: 30), photo("b", step: 1, pixels: 20)], match: .balanced).isEmpty)
     }
 
     @Test func keeperRuleOrder() {

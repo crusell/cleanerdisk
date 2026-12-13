@@ -49,9 +49,11 @@ public enum SimilarPhotos {
     /// Largest feature print distance (quantised, Euclidean) that counts as similar, for `revision`.
     public static func threshold(_ match: Match) -> Float {
         switch match {
-        case .stricter: 0.25
-        case .balanced: 0.36
-        case .looser: 0.45
+        // Lowered after the first real Photos library: at 0.36, different shots of one scene grouped. 0.36 is now
+        // Looser (exact on the drawn fixture); docs/similar-photos.md.
+        case .stricter: 0.18
+        case .balanced: 0.25
+        case .looser: 0.36
         }
     }
 
