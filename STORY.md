@@ -61,7 +61,7 @@ Button: Choose a disk
 - Purgeable popover: macOS keeps some things it can fetch or make again, such as files that are also in iCloud. It removes them by itself when space is needed, so this space counts as used until then.
 - Snapshots popover: Time Machine keeps recent snapshots on this disk so you can go back a few hours. macOS removes them by itself, usually within a day or when space is needed.
 - Duplicates, before searching: To find copies, CleanerDisk has to read the files. It does that on this Mac and only when you press Find.
-- Similar photos, scope note: Your Photos library is not searched. Photos looks after those files.
+- Similar photos, scope note: Similar photos can also look in your Photos library, through Photos itself and only from previews already on the Mac. Photos you remove go to Recently Deleted in Photos.
 
 ## (b) README intro
 
@@ -125,7 +125,7 @@ CleanerDisk finds files that are exact copies of each other. It compares sizes f
 
 It also finds photos that look alike: a burst of the same moment, or one picture saved again at another size. This runs on the Mac. In each group it suggests one to keep and tells you the rule it used, such as the oldest copy or the photo with the most pixels. You can pick another. One copy in a group always stays.
 
-Your Photos library is not searched. Photos looks after those files.
+Similar photos can also look in your Photos library, through Photos itself and only from previews already on the Mac. Photos you remove go to Recently Deleted in Photos.
 
 ## Nothing is deleted here
 
@@ -175,7 +175,7 @@ CleanerDisk reads names and sizes. It opens files only when you ask it to find c
 - Files that share storage on the disk (copies macOS made without using more space) free less than their size when removed. CleanerDisk says "at least" for those.
 - Similar photos is a judgement. Look before you collect.
 - Network disks are slow to read.
-- Time Machine snapshots are explained and listed; CleanerDisk does not remove them. [adjust if phase 5 adds the button]
+- Time Machine snapshots are explained and listed; CleanerDisk does not remove them.
 
 ## The details
 
