@@ -17,7 +17,7 @@ A small native app for macOS 26 and later. It draws a disk as a ring you can cli
 
 It adds up: a bar as long as the disk names every part of it, including what could not be read and what macOS keeps for itself. Nothing is deleted by the app. Things go to the Trash, and you can put them back.
 
-> **Status:** beta. Version 0.1.0 works, but has had little use outside its maker's Macs yet. · **[Download CleanerDisk (DMG, 5.4 MB)](https://github.com/crusell/cleanerdisk/releases/latest/download/CleanerDisk.dmg)** · [cleanerapps.dev](https://cleanerapps.dev/) · [Buy me a coffee](https://buymeacoffee.com/crusell)
+> **Status:** beta. Version 0.1.0 works, but has had little use outside its maker's Macs yet. · **[Download CleanerDisk (DMG, 5.4 MB)](https://github.com/crusell/cleanerdisk/releases/latest/download/CleanerDisk.dmg)** · [cleanerapps.dev/disk](https://cleanerapps.dev/disk/) · [Buy me a coffee](https://buymeacoffee.com/crusell)
 
 ## Install
 [Download the DMG](https://github.com/crusell/cleanerdisk/releases/latest/download/CleanerDisk.dmg), open it and drag CleanerDisk to Applications. It needs macOS 26 or later and runs on Apple silicon and Intel Macs. It is signed and notarised by Apple. While it runs, it checks for a new version and asks before installing one.
