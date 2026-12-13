@@ -49,6 +49,16 @@ func makeKnownHome(_ home: String) throws {
         ("Code/web-app/src/app.swift", 1, nil),
         ("Code/web-app/.claude/worktrees/fix-login/node_modules/react/index.js", 20, nil),
         ("Documents/Letters/letter.pages", 8, nil),
+        // The Developer group (docs/phases/dev-space.md).
+        ("Code/ftak/Cargo.toml", 1, nil),
+        ("Code/ftak/target/debug/ftak", 120, nil),
+        ("Code/disk/Package.swift", 1, nil),
+        ("Code/disk/.build/debug/disk.o", 65, nil),
+        ("Library/Developer/CoreSimulator/Devices/1A2B/data/app.db", 75, nil),
+        ("Library/Developer/CoreSimulator/Devices/3C4D/data/app.db", 58, nil),
+        ("Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw", 90, nil),
+        ("Library/Caches/Homebrew/downloads/node.tar.gz", 55, nil),
+        ("Library/Caches/com.apple.SwiftUI.Drag-7F3A/Ubuntu Server/disk.vdi", 80, nil),
     ]
     for (path, mb, date) in files {
         let url = URL(fileURLWithPath: path.hasPrefix("/") ? path : home + "/" + path)
@@ -56,6 +66,11 @@ func makeKnownHome(_ home: String) throws {
         try Data(repeating: 1, count: mb * 1_000_000).write(to: url)
         if let date { try fm.setAttributes([.modificationDate: date], ofItemAtPath: url.path) }
     }
+    let devices = home + "/Library/Developer/CoreSimulator/Devices/"
+    (["name": "iPhone 17", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2"] as NSDictionary)
+        .write(toFile: devices + "1A2B/device.plist", atomically: true)
+    (["name": "iPhone 12", "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-15-0"] as NSDictionary)
+        .write(toFile: devices + "3C4D/device.plist", atomically: true)
     let info: NSDictionary = ["Device Name": "Anna’s iPhone", "Last Backup Date": Date(timeIntervalSince1970: 1_741_000_000)]
     info.write(toFile: home + "/Library/Application Support/MobileSync/Backup/00008110-0001/Info.plist", atomically: true)
 }
@@ -67,6 +82,7 @@ func knownShots(suffix: String, empty: String) async {
     }
     let model = delegate.model
     KnownModel.makeExplainer = { FolderExplainer(model: FakeFolderModel()) }
+    KnownModel.installedSimulatorSystems = { ["com.apple.CoreSimulator.SimRuntime.iOS-26-2"] }
     try! makeKnownHome(home)
     model.scan(folder: home)
     await model.map?.settled()
@@ -74,6 +90,8 @@ func knownShots(suffix: String, empty: String) async {
 
     model.pane = .known
     await capture("known-\(suffix)")
+    delegate.scrollKnown(toRow: "Rust build folder")
+    await capture("known-developer-\(suffix)")
     delegate.scrollToEnd()
     await capture("known-claude-\(suffix)")
 

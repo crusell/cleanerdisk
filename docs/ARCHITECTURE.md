@@ -24,7 +24,7 @@ Tests: `DiskCoreTests`, `DiskScanTests`, `DiskDupesTests`, `DiskExplainTests`, `
 1. **Scan.** `AppModel.scan` makes a `MapModel` with a fresh `TreeStore`. `DiskScanner` reads folders on plain threads and pushes batches; an ingest task appends them to the store and adds sizes up the parent chain. The startup disk is scanned from its Data volume; the sealed system volume is never walked.
 2. **Snapshot.** The UI never touches the tree. `MapModel` asks `TreeStore` for a `MapSnapshot` value (arcs, list rows, breadcrumb, ledger figures, generation), at most ten times a second during a scan and on user action afterwards.
 3. **Draw.** `SunburstView` (Metal, instanced arcs) draws the snapshot and draws frames only during a zoom, a fade, a hover change or a new snapshot. Hit testing runs on the snapshot. The list (`ItemList`) is a SwiftUI `Table` over the same rows.
-4. **Known space.** `KnownSearch` matches the `KnownPlaces` rules against paths in the store; no extra disk reads except device backup `Info.plist` files.
+4. **Known space.** `KnownSearch` matches the `KnownPlaces` rules against paths in the store, and finds build folders inside projects by name and sibling project file in one walk of the tree; no extra disk reads except device backup `Info.plist` and simulator `device.plist` files ([dev-space.md](phases/dev-space.md)).
 5. **Duplicates.** Only after Find. File lists come from the store; `ExactDupes` and `SimilarPhotos` read contents at utility priority and stream groups to `DupesModel`. The Photos library source goes through PhotoKit with network access off.
 6. **Collect and Trash.** Items pass `Safety` before the collector takes them. `Trasher` checks each item's file id against the scan, calls `FileManager.trashItem` one by one and records where each went for Undo. The store is then corrected for the affected folders.
 7. **Changes.** After a scan, an FSEvents stream on the root re-reads changed folders; dropped events show a banner that offers Rescan.
@@ -40,6 +40,7 @@ Tests: `DiskCoreTests`, `DiskScanTests`, `DiskDupesTests`, `DiskExplainTests`, `
 - Nothing is erased. The only removal is `FileManager.trashItem`, plus `PHAssetChangeRequest.deleteAssets` for Photos (which macOS confirms, into Recently Deleted). `NoEraseTests` greps the app targets for erasing calls.
 - `DiskCore.Safety` decides what may be collected (system paths, volume roots, the home folder and its standard folders, the inside of library packages, Time Machine backups, the Trash, the app itself) and which items get a caution note. The UI cannot bypass it.
 - Physical files only: `CloudPolicy` turns off materialising dataless files for the whole process at launch; dataless files are never opened, and duplicate and photo searches skip cloud roots.
+- Drags and drops carry an address, never a file: no `draggable(URL)` or `dropDestination(for: URL.self)`, which can leave a full copy of the dragged item in `~/Library/Caches` ([dev-space.md](phases/dev-space.md)). `DragCopyTests` greps for them.
 - Network: Sparkle's update check only, and only once a signing key is in `Info.plist`. One subprocess: `tmutil listlocalsnapshots /`.
 
 ## Where things live

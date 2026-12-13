@@ -45,10 +45,11 @@ struct CollectorTray: View {
                 RoundedRectangle(cornerRadius: 22).strokeBorder(Color.accentColor, lineWidth: 2)
             }
         }
-        .dropDestination(for: URL.self) { urls, _ in
-            Task { await collector.add(urls: urls) }
+        // Not `dropDestination(for: URL.self)`: a drop reads addresses only (docs/phases/dev-space.md).
+        .onDrop(of: FileDrops.types, isTargeted: $targeted) { providers in
+            Task { await collector.add(urls: await FileDrops.urls(from: providers)) }
             return true
-        } isTargeted: { targeted = $0 }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Collector")
     }
@@ -221,5 +222,47 @@ struct CollectorCaption: View {
                 .foregroundStyle(.secondary)
                 .help("Still used until the Trash is emptied.")
         }
+    }
+}
+
+/// Drags and drops carry an address, never a file. SwiftUI's drag source for a file URL (`draggable(URL)`, or an
+/// item provider made from a URL) can copy the whole file or folder into `~/Library/Caches/com.apple.SwiftUI.Drag-*`
+/// and leave it there (docs/phases/dev-space.md). So list rows drag their path as plain text, the map drags
+/// through AppKit, and drops read the URL data only. `DragCopyTests` holds that.
+enum FileDrops {
+    static let types: [UTType] = [.fileURL, .utf8PlainText]
+
+    /// What a list row puts on the drag: its path as text. SwiftUI has no file to copy.
+    nonisolated static func provider(for url: URL) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier, visibility: .all) { done in
+            done(Data(url.path.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+
+    /// The files in a drop: file URLs from Finder and the map, paths as text from the list. Only the address is
+    /// read; the files themselves are never opened.
+    static func urls(from providers: [NSItemProvider]) async -> [URL] {
+        func data(_ provider: NSItemProvider, _ type: UTType) async -> Data? {
+            guard provider.hasItemConformingToTypeIdentifier(type.identifier) else { return nil }
+            return await withCheckedContinuation { done in
+                _ = provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
+                    done.resume(returning: data)
+                }
+            }
+        }
+        var urls: [URL] = []
+        for provider in providers {
+            if let data = await data(provider, .fileURL), let url = URL(dataRepresentation: data, relativeTo: nil),
+               url.isFileURL {
+                urls.append(url)
+            } else if let data = await data(provider, .utf8PlainText) {
+                let path = String(decoding: data, as: UTF8.self)
+                if path.hasPrefix("/"), !path.contains("\n") { urls.append(URL(fileURLWithPath: path)) }
+            }
+        }
+        return urls
     }
 }

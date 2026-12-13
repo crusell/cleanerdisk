@@ -211,6 +211,14 @@ extension AppDelegate {
         document.scroll(NSPoint(x: 0, y: document.isFlipped ? document.bounds.maxY : 0))
     }
 
+    /// Scrolls Known space so the first row with this title is at the top.
+    public func scrollKnown(toRow title: String) {
+        guard let table = window.contentView?.firstSubview(of: NSTableView.self),
+              let rows = model.map?.known.sections.flatMap({ [nil] + $0.rows.map(Optional.some) }),
+              let row = rows.firstIndex(where: { $0?.place.title == title }) else { return }
+        table.scroll(table.rect(ofRow: min(row, table.numberOfRows - 1)).origin)
+    }
+
     /// "What is this?" for the focus's child with this name.
     public func explain(childNamed name: String) {
         guard let map = model.map, let row = map.snapshot?.rows.first(where: { $0.name == name }) else { return }

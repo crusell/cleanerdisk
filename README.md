@@ -31,7 +31,11 @@ The disk is drawn as a ring. The centre is the folder you are in, and each ring 
 Above the map, a bar as long as the whole disk: the files found, the folders that could not be read, what macOS and other volumes use, and what is free. The parts sum to the disk. Sizes are what a file takes up on the disk. A file with two names is counted once.
 
 ## Known space
-Some folders have names that explain nothing. CleanerDisk knows a short list and says in a sentence what each one is and whether it comes back by itself: caches, logs, Xcode build files, simulators, old device backups, downloads older than a year, the Trash. It lists them with sizes. It never ticks them for you and has no button that cleans.
+Some folders have names that explain nothing. CleanerDisk knows a short list and says in a sentence what each one is and whether it comes back by itself: caches, logs, old device backups, downloads older than a year, the Trash. It lists them with sizes. It never ticks them for you and has no button that cleans.
+
+A Developer group finds what building software leaves behind: build folders inside your projects (Rust `target`, Swift `.build`, `node_modules`, Gradle, Xcode), found by their name and the project file beside them; Xcode build files and archives; each simulator with its name and system, and whether that system is still installed; Android emulator devices and system images; the Docker disk; GitHub Actions runner work folders; and the caches of Homebrew, npm, pnpm, Yarn, Bun, pip, uv, Cargo, Go, Gradle, Maven, CocoaPods and Swift packages. Where a tool has its own clean command, the row names it as the better way. Some rows only explain and are never offered, such as the Docker disk.
+
+Sizes stay honest: files that share their space with a copy elsewhere (clones) are counted once, and a row that is mostly such files says that less will come back.
 
 A Claude group lists the scratch files, background task output, session history, checkpoints, old versions, virtual machine images and worktrees that Claude Code and the Claude app leave behind, shown only when they exist. While Claude runs, each row says to quit it first.
 

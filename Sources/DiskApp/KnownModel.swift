@@ -36,8 +36,16 @@ public enum Pane: String, CaseIterable, Identifiable {
     private(set) var context: HomeContext?
     /// Known place titles by node, for the badges in the list and the hover card.
     private(set) var labels: [NodeID: String] = [:]
-    /// Device backup sentences read from their `Info.plist`, by node.
+    /// Device backup and simulator sentences read from their property lists, by node.
     private(set) var sentences: [NodeID: String] = [:]
+    /// Every match, for telling which rows hold another row.
+    @ObservationIgnored private var all: [KnownMatch] = []
+    /// The simulator systems installed on this Mac; nil when that cannot be told. Replaced in tests.
+    public static var installedSimulatorSystems: () -> Set<String>? = {
+        let images = NSDictionary(contentsOfFile: "/Library/Developer/CoreSimulator/Images/images.plist")?["images"]
+        return (images as? [[String: Any]])
+            .map { Set($0.compactMap { ($0["runtimeInfo"] as? [String: Any])?["bundleIdentifier"] as? String }) }
+    }
 
     init(store: TreeStore, rootPath: String, context: @escaping () -> HomeContext = { .current() },
          explainer: FolderExplainer = KnownModel.makeExplainer()) {
@@ -62,17 +70,25 @@ public enum Pane: String, CaseIterable, Identifiable {
         // Downloads holds new files too, so only its old files carry the label: no badge.
         labels = Dictionary(all.filter { $0.place.children != .filesOlderThanAYear }.map { ($0.node, $0.place.title) },
                             uniquingKeysWith: { a, _ in a })
-        sentences = Dictionary(uniqueKeysWithValues: all.filter { $0.place.id == "deviceBackup" }.compactMap { match in
-            Self.backupSentence(match.path).map { (match.node, $0) }
+        self.all = all
+        let simulators = all.filter { $0.place.id == "simulator" }
+        let installed = simulators.isEmpty ? nil : Self.installedSimulatorSystems()
+        sentences = Dictionary(uniqueKeysWithValues: all.compactMap { match in
+            switch match.place.id {
+            case "deviceBackup": Self.backupSentence(match.path).map { (match.node, $0) }
+            case "simulator": Self.simulatorSentence(match.path, installed: installed).map { (match.node, $0) }
+            default: nil
+            }
         })
         loaded = true
     }
 
-    /// General rows from 50 MB, Claude rows whenever present (PLAN 1, 4.6); each group largest first.
+    /// General and developer rows from 50 MB, Claude rows whenever present (PLAN 1, 4.6); each group largest first.
     static func sections(_ matches: [KnownMatch]) -> [Section] {
         let shown = matches.filter { $0.place.group == .claude || $0.size >= KnownPlaces.minimumSize }
             .sorted { $0.size > $1.size }
         return [Section(title: "Apps and macOS", rows: shown.filter { $0.place.group == .general }),
+                Section(title: "Developer", rows: shown.filter { $0.place.group == .developer }),
                 Section(title: "Claude", rows: shown.filter { $0.place.group == .claude })]
             .filter { !$0.rows.isEmpty }
     }
@@ -80,7 +96,10 @@ public enum Pane: String, CaseIterable, Identifiable {
     func sentence(_ match: KnownMatch) -> String { sentences[match.node] ?? match.place.sentence }
 
     func notes(_ match: KnownMatch) -> [String] {
-        context.map { KnownPlaces.notes(for: match.place, in: $0) } ?? []
+        var notes = context.map { KnownPlaces.notes(for: match.place, in: $0) } ?? []
+        // Mostly clones: the size is true on disk, but not all of it comes back (PLAN 1.6).
+        if match.shared > 0, match.shared >= match.size / 2 { notes.append(KnownPlaces.sharedNote(match.shared)) }
+        return notes
     }
 
     /// The home folder as "~".
@@ -97,6 +116,15 @@ public enum Pane: String, CaseIterable, Identifiable {
         return KnownPlaces.backupSentence(device: device, date: date)
     }
 
+    /// The sentence for one simulator from its `device.plist`. A simulator is called not installed only when the
+    /// list of installed systems could be read and does not hold its system.
+    static func simulatorSentence(_ path: String, installed: Set<String>?) -> String? {
+        guard let device = NSDictionary(contentsOfFile: path + "/device.plist"),
+              let name = device["name"] as? String, let runtime = device["runtime"] as? String else { return nil }
+        let there = installed.map { $0.contains { runtime == $0 || runtime.hasPrefix($0 + "-") } } ?? true
+        return KnownPlaces.simulatorSentence(name: name, runtime: runtime, installed: there)
+    }
+
     // MARK: Add to Collector
 
     /// The row itself if `Safety` allows it, otherwise what is inside that it allows (docs/phases/5-core.md).
@@ -107,9 +135,16 @@ public enum Pane: String, CaseIterable, Identifiable {
             if case .refused = await store.safety(id, rootPath: rootPath, context: context) { return false }
             return true
         }
-        if match.place.children != .filesOlderThanAYear, await allowed(match.node) { return [match.node] }
+        // Rows inside this one that do not come back, such as a leftover drag copy inside the caches: they stay
+        // out, so this row's sentence stays true. Collect them from their own row.
+        let kept = all.filter { !$0.place.comesBack && $0.node != match.node && $0.path.hasPrefix(match.path + "/") }
+        if kept.isEmpty, match.place.children != .filesOlderThanAYear, await allowed(match.node) { return [match.node] }
         var result: [NodeID] = []
         for id in match.children.isEmpty ? Array(await store.info(match.node).children) : match.children.map(\.id) {
+            if !kept.isEmpty {
+                let path = DisplayPaths().display(await store.path(id))
+                if kept.contains(where: { $0.path == path || $0.path.hasPrefix(path + "/") }) { continue }
+            }
             if await allowed(id) { result.append(id) }
         }
         return result

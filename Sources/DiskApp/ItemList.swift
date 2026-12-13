@@ -58,8 +58,9 @@ struct ItemList: View {
             }
             .width(52)
         } rows: {
-            // Dragged to the collector or out to Finder as file URLs (PLAN 2.4).
-            ForEach(rows) { row in TableRow(row).draggable(map.url(ofRow: row)) }
+            // Dragged to the collector as a path in plain text. Not as a file URL: SwiftUI can then copy the file
+            // itself (docs/phases/dev-space.md). The map still drags out to Finder.
+            ForEach(rows) { row in TableRow(row).itemProvider { FileDrops.provider(for: map.url(ofRow: row)) } }
         }
         .contextMenu(forSelectionType: NodeID.self) { ids in
             if !ids.isEmpty {

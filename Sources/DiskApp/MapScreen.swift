@@ -241,7 +241,8 @@ enum Icons {
             icon = NSImage(systemSymbolName: "icloud", accessibilityDescription: "In the cloud")!
         } else if flags.isFolder {
             let type = ext.isEmpty ? nil : UTType(filenameExtension: ext, conformingTo: .package)
-            icon = NSWorkspace.shared.icon(for: type.flatMap { $0.conforms(to: .package) ? $0 : nil } ?? .folder)
+            // A made-up type for an unknown ending ("com.apple.SwiftUI.Drag-1A2B") is still a plain folder.
+            icon = NSWorkspace.shared.icon(for: type.flatMap { $0.isDeclared && $0.conforms(to: .package) ? $0 : nil } ?? .folder)
         } else {
             icon = NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
         }

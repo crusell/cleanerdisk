@@ -63,13 +63,14 @@ private func model(_ files: [String: UInt64], available: Bool = true) async -> K
 
     @Test func groupsGeneralAndClaudeLargestFirst() async {
         let known = await model(Self.files)
-        #expect(known.sections.map(\.title) == ["Apps and macOS", "Claude"])
-        #expect(known.sections[0].rows.map(\.place.title) == ["App caches", "Xcode build files"])
-        // Claude rows are shown at any size; general rows from 50 MB.
-        #expect(known.sections[1].rows.map(\.place.title) == ["Claude session history"])
-        #expect(known.sections[1].rows[0].children.map(\.path) == ["/Users/test/.claude/projects/app"])
+        #expect(known.sections.map(\.title) == ["Apps and macOS", "Developer", "Claude"])
+        #expect(known.sections[0].rows.map(\.place.title) == ["App caches"])
+        #expect(known.sections[1].rows.map(\.place.title) == ["Xcode build files"])
+        // Claude rows are shown at any size; the other rows from 50 MB.
+        #expect(known.sections[2].rows.map(\.place.title) == ["Claude session history"])
+        #expect(known.sections[2].rows[0].children.map(\.path) == ["/Users/test/.claude/projects/app"])
         // Claude is running, so its rows carry the note.
-        #expect(known.notes(known.sections[1].rows[0]) == [KnownPlaces.claudeRunningNote])
+        #expect(known.notes(known.sections[2].rows[0]) == [KnownPlaces.claudeRunningNote])
         #expect(known.notes(known.sections[0].rows[0]).isEmpty)
         #expect(!known.isEmpty)
     }
@@ -135,10 +136,48 @@ private func model(_ files: [String: UInt64], available: Bool = true) async -> K
         let caches = try #require(known.sections[0].rows.first { $0.place.id == "caches" })
         // The caches folder itself is refused; what is inside it is offered.
         #expect(await known.collectable(caches) == Array(await known.store.info(caches.node).children))
-        let build = try #require(known.sections[0].rows.first { $0.place.id == "derivedData" })
+        let build = try #require(known.sections[1].rows.first { $0.place.id == "derivedData" })
         #expect(await known.collectable(build) == [build.node])
         // Session history may hold memory, so it is refused and offers its project folders.
-        let history = try #require(known.sections[1].rows.first)
+        let history = try #require(known.sections[2].rows.first)
         #expect(await known.collectable(history) == history.children.map(\.id))
+    }
+
+    /// A leftover drag copy may be the only copy of something, so the caches row never takes it along.
+    @Test func cachesLeaveADragCopyOut() async throws {
+        let known = await model(["Library/Caches/com.example/big.bin": 80_000_000,
+                                 "Library/Caches/com.apple.SwiftUI.Drag-1234/Server/disk.vdi": 90_000_000])
+        let rows = known.sections[0].rows
+        #expect(rows.map(\.place.id) == ["caches", "dragCopy"])
+        let offered = await known.store.paths(await known.collectable(rows[0]))
+        #expect(offered == ["/Users/test/Library/Caches/com.example"])
+        #expect(await known.collectable(rows[1]) == [rows[1].node])
+    }
+
+    /// Rows that are explained but never offered (docs/phases/dev-space.md).
+    @Test func theDockerDiskIsNotOffered() async throws {
+        let known = await model(["Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw": 90_000_000])
+        let docker = try #require(known.sections.first?.rows.first)
+        #expect(docker.place.id == "docker" && known.sections[0].title == "Developer")
+        #expect(await known.collectable(docker).isEmpty)
+    }
+}
+
+@MainActor @Suite struct SimulatorRowTests {
+    /// A simulator folder on disk with its `device.plist`, outside any real home folder.
+    @Test func sentenceComesFromTheDevicePlist() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SimulatorRowTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let runtime = "com.apple.CoreSimulator.SimRuntime.iOS-18-2"
+        (["name": "iPhone 17", "runtime": runtime] as NSDictionary).write(to: folder.appendingPathComponent("device.plist"),
+                                                                           atomically: true)
+        let here = KnownModel.simulatorSentence(folder.path, installed: [runtime])
+        #expect(here?.hasPrefix("The iPhone 17 simulator with iOS 18.2. The apps") == true)
+        let gone = KnownModel.simulatorSentence(folder.path, installed: ["com.apple.CoreSimulator.SimRuntime.iOS-26-0"])
+        #expect(gone?.contains("no longer installed") == true)
+        // Not known which systems are installed: nothing is claimed.
+        #expect(KnownModel.simulatorSentence(folder.path, installed: nil) == here)
+        #expect(KnownModel.simulatorSentence(folder.path + "/missing", installed: nil) == nil)
     }
 }

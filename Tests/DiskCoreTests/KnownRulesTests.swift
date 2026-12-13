@@ -61,6 +61,9 @@ import Testing
         let texts = KnownPlaces.all.flatMap { [$0.title, $0.sentence] + ($0.note.map { [$0] } ?? []) }
             + [KnownPlaces.claudeRunningNote, KnownPlaces.worktreeNote,
                KnownPlaces.backupSentence(device: "Anna's iPhone", date: Date(), locale: Locale(identifier: "en_GB")),
+               KnownPlaces.sharedNote(1_600_000_000),
+               KnownPlaces.simulatorSentence(name: "iPhone 17", runtime: "com.apple.CoreSimulator.SimRuntime.iOS-18-2",
+                                             installed: false),
                LocalSnapshots.purgeableCaption(18_000_000_000), LocalSnapshots.snapshotLine(Date())]
             + Safety.messages + LocalSnapshots.texts
         for text in texts {
