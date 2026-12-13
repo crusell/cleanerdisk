@@ -4,7 +4,7 @@ Releases are signed with Developer ID, notarised and built on the maintainer's M
 
 ## One-time setup
 
-1. **Sparkle update key (EdDSA), made once by the user, never by an agent.** In the login keychain, account `cleanerdisk`:
+1. **Sparkle update key (EdDSA), made once (done 2026-12-13; the public key is in `scripts/Info.plist`).** In the login keychain, account `cleanerdisk`:
 
    ```bash
    .build/artifacts/sparkle/Sparkle/bin/generate_keys --account cleanerdisk

@@ -19,10 +19,9 @@
     <key>NSPhotoLibraryUsageDescription</key><string>CleanerDisk compares the previews on this Mac to find photos that look alike.</string>
     <key>NSFileProviderDomainUsageDescription</key><string>CleanerDisk reads names and sizes here to draw the map.</string>
     <key>SUFeedURL</key><string>https://github.com/crusell/cleanerdisk/releases/latest/download/appcast.xml</string>
-    <!-- SUPublicEDKey: PLACEHOLDER, empty until the Sparkle key (account cleanerdisk) exists; see docs/RELEASING.md. -->
-    <key>SUPublicEDKey</key><string></string>
-    <!-- Off until the key exists, then on: a scheduled check while the app runs (PLAN 1.5). -->
-    <key>SUEnableAutomaticChecks</key><false/>
+    <key>SUPublicEDKey</key><string>HppvHp8qluRZK4RQV0pF0OgLCBObcn8jnDLX+nmtsgg=</string>
+    <!-- A scheduled check while the app runs (PLAN 1.5). -->
+    <key>SUEnableAutomaticChecks</key><true/>
     <!-- Never download or install in the background. -->
     <key>SUAllowsAutomaticUpdates</key><false/>
 </dict>

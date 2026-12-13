@@ -1,5 +1,15 @@
 <p align="center"><img src="design/icon/logo@2x.png" width="160" alt="CleanerDisk icon"></p>
 
+<p align="center">
+  <a href="https://github.com/crusell/cleanerdisk/releases/latest"><img src="https://img.shields.io/github/v/release/crusell/cleanerdisk?label=release&color=0A7C86" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
+  <img src="https://img.shields.io/badge/macOS-26%2B-0A7C86?logo=apple" alt="macOS 26 or later">
+  <img src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-555" alt="Universal">
+  <a href="https://github.com/crusell/cleanerdisk/actions/workflows/ci.yml"><img src="https://github.com/crusell/cleanerdisk/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/crusell/cleanerdisk/releases"><img src="https://img.shields.io/github/downloads/crusell/cleanerdisk/total?color=555" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/crusell/cleanerdisk?color=555" alt="MIT licence"></a>
+</p>
+
 # CleanerDisk
 
 **See what fills your disk, and decide what can go.**
@@ -7,7 +17,12 @@ A small native app for macOS 26 and later. It draws a disk as a ring you can cli
 
 It adds up: a bar as long as the disk names every part of it, including what could not be read and what macOS keeps for itself. Nothing is deleted by the app. Things go to the Trash, and you can put them back.
 
-> **Status:** in development. The first version is being built; there is no download yet. · [cleanerapps.dev](https://cleanerapps.dev/) · [Buy me a coffee](https://buymeacoffee.com/crusell)
+> **Status:** beta. Version 0.1.0 works, but has had little use outside its maker's Macs yet. · **[Download CleanerDisk (DMG, 5.4 MB)](https://github.com/crusell/cleanerdisk/releases/latest/download/CleanerDisk.dmg)** · [cleanerapps.dev](https://cleanerapps.dev/) · [Buy me a coffee](https://buymeacoffee.com/crusell)
+
+## Install
+[Download the DMG](https://github.com/crusell/cleanerdisk/releases/latest/download/CleanerDisk.dmg), open it and drag CleanerDisk to Applications. It needs macOS 26 or later and runs on Apple silicon and Intel Macs. It is signed and notarised by Apple. While it runs, it checks for a new version and asks before installing one.
+
+This is a beta. If something looks wrong, [open an issue](https://github.com/crusell/cleanerdisk/issues).
 
 ## The map
 The disk is drawn as a ring. The centre is the folder you are in, and each ring further out is one level deeper. Point at a slice to see what it is, click to go inside. A list beside the map shows the same folder sorted by size and works fully with VoiceOver and the keyboard. Press Space for Quick Look, or show anything in Finder, before you decide.
